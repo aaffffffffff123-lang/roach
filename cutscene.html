@@ -20,6 +20,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#efe6d2;tou
 <canvas id="gl"></canvas>
 <canvas id="ui"></canvas>
 <script type="module">
+import { tr, translatePage } from './i18n.js';
+translatePage();
 // cutscene.html — 1라운드에서 죽이다 보면 가끔 뜨는 짧은 대화 창 (index.html의 cutscene.js가 창 안에 띄운다)
 // 방바닥에서 바퀴 두 마리가 마주 보고 한마디씩 주고받고, 다 말하면 그대로 끝난다.
 // 이 파일만 따로 열면(cutscene.html) 바로 한 번 틀고, 화면을 누르면 다시 튼다.
@@ -31,10 +33,10 @@ import { speak } from './roach-voice.js';
 
 // ───────── 대사: 왼쪽(새끼) → 오른쪽(어미) → … 번갈아 말한다. \n 은 말풍선 안 줄바꿈 ─────────
 const LINES=[
-  '엄마 저 사람들은 왜\n우리를 밟아죽이는 거죠',
-  '그건 우리가 저들보다\n더 많은 사랑을 품고\n있기 때문이란다',
-  '그렇담 죽어야죠 뭐',
-  '그래 죽자',
+  tr('엄마 저 사람들은 왜\n우리를 밟아죽이는 거죠'),
+  tr('그건 우리가 저들보다\n더 많은 사랑을 품고\n있기 때문이란다'),
+  tr('그렇담 죽어야죠 뭐'),
+  tr('그래 죽자'),
 ];
 const FIRST=0.6;                                               // 창이 뜨고 첫마디까지
 // 목소리: 동물의 숲처럼 글자마다 「미미미」. 새끼는 높고 가늘게, 어미는 낮고 조금 느리게

@@ -35,6 +35,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e9e0d0;tou
 <div id="ordinal"></div>
 <button id="wipeBtn" type="button">바닥 닦기</button>
 <script type="module">
+import { tr, translatePage } from './i18n.js';
+translatePage();
 import * as THREE from 'three';
 import {BappuBall,FLOOR,ROACH_COUNT} from './bappu-ball.js';
 import {Tally} from './tally.js';
@@ -353,7 +355,7 @@ for(const ev of ['pointerdown','pointerup','touchend','click','keydown']) window
 // ───────── 장면 ─────────
 let renderer;
 try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false}); }
-catch(e){ errEl.textContent='이 기기에서는 3D 화면을 열 수 없습니다.'; errEl.classList.add('show'); throw e; }
+catch(e){ errEl.textContent=tr('이 기기에서는 3D 화면을 열 수 없습니다.'); errEl.classList.add('show'); throw e; }
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.02;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -495,7 +497,7 @@ function buzz(n){
   try{ navigator.vibrate(pat); }catch(e){}
 }
 const ordEl=document.getElementById('ordinal');
-function showOrdinal(){ const n=Tally.get('bappu'); ordEl.textContent=n>0?`${n}번째 바뿌볼`:''; ordEl.classList.toggle('show',n>0); }
+function showOrdinal(){ const n=Tally.get('bappu'); ordEl.textContent=n>0?tr("{0}번째 바뿌볼", n):''; ordEl.classList.toggle('show',n>0); }
 
 // ───────── 손가락 ─────────
 const pointers=new Map();
@@ -559,7 +561,7 @@ function updateView(dt){
   placeCamera();
 }
 function showViewHint(){
-  hintShown=true; hintEl.textContent='공 바깥을 끌면 시점이 돌아가고, 두 손가락이나 휠로 확대한다.';
+  hintShown=true; hintEl.textContent=tr('공 바깥을 끌면 시점이 돌아가고, 두 손가락이나 휠로 확대한다.');
   hintEl.classList.add('show'); clearTimeout(hintTimer); hintTimer=setTimeout(()=>hintEl.classList.remove('show'),4500);
 }
 function hideViewHint(){ hintShown=true; clearTimeout(hintTimer); hintEl.classList.remove('show'); }

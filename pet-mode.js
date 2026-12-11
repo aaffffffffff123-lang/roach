@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // pet-mode.js — 1라운드 「컵」 아이템과 바멍(테라리움) 화면 연결 (index.html에서 불러 쓴다)
 // 컵으로 살아 있는 바퀴 한 마리를 덮어 데려와 이름을 지어 주고, 테라리움(bamung.html)에 넣는다.
 // 몇 번이든 한 마리씩 데려올 수 있고(최대 30마리), 컵을 고르면 옆에 뜨는 「테라리움 보기」로 언제든 구경하러 간다.
@@ -66,11 +67,11 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
 `;
   document.head.appendChild(style);
   const layer=document.createElement('div'); layer.id='petLayer'; layer.setAttribute('aria-hidden','true');
-  layer.innerHTML=`<iframe id="petFrame" title="바멍" allow="autoplay; web-share; screen-wake-lock"></iframe><button id="petBack" type="button" aria-label="게임으로 돌아가기">돌아가기</button>`;
+  layer.innerHTML=`<iframe id="petFrame" title="${tr('바멍')}" allow="autoplay; web-share; screen-wake-lock"></iframe><button id="petBack" type="button" aria-label="${tr('게임으로 돌아가기')}">${tr('돌아가기')}</button>`;
   document.body.appendChild(layer);
   const frame=layer.querySelector('#petFrame'), back=layer.querySelector('#petBack');
   const nameEl=document.createElement('div'); nameEl.id='petName'; nameEl.setAttribute('aria-hidden','true');
-  nameEl.innerHTML=`<div class="card" role="dialog" aria-label="이름 짓기">${CUP_SVG.replace('<svg ','<svg class="pic" ')}<div class="ttl">이름을 지어 주세요</div><div class="sub" id="petNameSub"></div><input id="petNameIn" type="text" maxlength="16" autocomplete="off" enterkeyhint="done" aria-label="이름"><button id="petGo" type="button">테라리움에 넣기</button></div>`;
+  nameEl.innerHTML=`<div class="card" role="dialog" aria-label="${tr('이름 짓기')}">${CUP_SVG.replace('<svg ','<svg class="pic" ')}<div class="ttl">${tr('이름을 지어 주세요')}</div><div class="sub" id="petNameSub"></div><input id="petNameIn" type="text" maxlength="16" autocomplete="off" enterkeyhint="done" aria-label="${tr('이름')}"><button id="petGo" type="button">${tr('테라리움에 넣기')}</button></div>`;
   document.body.appendChild(nameEl);
   const nameIn=nameEl.querySelector('#petNameIn'), goBtn=nameEl.querySelector('#petGo');
   back.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); closeTank(); });
@@ -150,8 +151,8 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     const {G}=env; naming={capture}; goBtn.disabled=false;
     namePaused=true; pausedBefore=!!G.paused; G.paused=true; G.r1.cancel?.(); G.input.reset?.();
     info=readStore();
-    nameIn.value=''; nameIn.placeholder='이름 (선택)';
-    nameEl.querySelector('#petNameSub').textContent='비워 두면 이름을 하나 골라 줘요.';
+    nameIn.value=''; nameIn.placeholder=tr('이름 (선택)');
+    nameEl.querySelector('#petNameSub').textContent=tr('비워 두면 이름을 하나 골라 줘요.');
     nameEl.classList.add('show'); nameEl.setAttribute('aria-hidden','false');
     sfx.card();
     setTimeout(()=>{ if(naming) try{ nameIn.focus({preventScroll:true}); }catch(err){} },420);
@@ -164,10 +165,10 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     let resident, message;
     try{
       resident=await admitResident(name);
-      if(!resident) message='테라리움이 꽉 차서 바퀴를 다시 놓아줬어요.';
+      if(!resident) message=tr('테라리움이 꽉 차서 바퀴를 다시 놓아줬어요.');
     }catch(err){
       console.warn(err);
-      message='이 기기에 저장할 수 없어 바퀴를 다시 놓아줬어요.';
+      message=tr('이 기기에 저장할 수 없어 바퀴를 다시 놓아줬어요.');
     }
     if(request!==naming) return;
     naming=null; goBtn.disabled=false; try{ nameIn.blur(); }catch(err){}
@@ -198,13 +199,13 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
 #pet-tank.show{display:flex}#pet-tank:active{transform:translateY(2px)}#pet-tank i{font-style:normal;font-size:11px;opacity:.65}`;
       doc.head.appendChild(st);
     }
-    const slot=doc.createElement('div'); slot.id='pet-slot'; slot.className='slot'; slot.title='컵';
-    slot.innerHTML=`<span class="nm">컵</span><small class="ct">0/${CAP}</small>`;
+    const slot=doc.createElement('div'); slot.id='pet-slot'; slot.className='slot'; slot.title=tr('컵');
+    slot.innerHTML=`<span class="nm">${tr('컵')}</span><small class="ct">0/${CAP}</small>`;
     slot.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); env.GSFX?.ensure?.(); select(); });
     const col=doc.getElementById('wcol'), after=doc.getElementById('slime-slot')||doc.getElementById('tweezer-slot')||G.ui.slotEls.hand;
     col.insertBefore(slot,after?.nextSibling||col.firstChild);
     G.ui.slotEls.cup=slot;
-    tankBtn=doc.createElement('div'); tankBtn.id='pet-tank'; tankBtn.innerHTML='테라리움 보기 <i></i>';
+    tankBtn=doc.createElement('div'); tankBtn.id='pet-tank'; tankBtn.innerHTML=`${tr('테라리움 보기')} <i></i>`;
     tankBtn.addEventListener('click',e=>{ e.stopPropagation(); e.preventDefault(); env.GSFX?.ensure?.(); sfx.go(); openTank(null); });
     (col.parentElement||doc.body).appendChild(tankBtn);
     updateSlot();
@@ -212,7 +213,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
   function updateSlot(){
     const slot=env?.G?.ui?.slotEls?.cup; if(!slot) return;
     slot.querySelector('.ct').textContent=`${info.total}/${CAP}`;
-    if(tankBtn) tankBtn.querySelector('i').textContent=info.total?`${info.total}마리`:'';
+    if(tankBtn) tankBtn.querySelector('i').textContent=info.total?tr("{0}마리", info.total):'';
   }
   function placeTankBtn(){
     if(!tankBtn||!env) return;
@@ -226,8 +227,8 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     const {G}=env; if(!G||G.state!=='r1'||tankOpen||naming) return;
     G.r1.cancel?.(); G.r1.selectItem('cup');
     ensureCup(); preloadTank(); info=readStore(); updateSlot();
-    if(info.total>=CAP) G.ui.hint?.(`테라리움이 꽉 찼어요. ${CAP}마리까지 키울 수 있어요.`,2.4,0,true);
-    else if(!hintShown){ hintShown=true; G.ui.hint?.('살아 있는 바퀴벌레를 누르면 컵으로 덮어 데려옵니다.',2.4,0,true); }
+    if(info.total>=CAP) G.ui.hint?.(tr("테라리움이 꽉 찼어요. {0}마리까지 키울 수 있어요.", CAP),2.4,0,true);
+    else if(!hintShown){ hintShown=true; G.ui.hint?.(tr('살아 있는 바퀴벌레를 누르면 컵으로 덮어 데려옵니다.'),2.4,0,true); }
     placeTankBtn();
     if(lastPointer?.type==='mouse') hoverCup(lastPointer.x,lastPointer.y);
   }
@@ -274,7 +275,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     if(cap||naming||tankOpen||!env) return;
     const {G}=env;
     info=readStore(); updateSlot();
-    if(info.total>=CAP){ G.ui.hint?.(`테라리움이 꽉 찼어요. ${CAP}마리까지 키울 수 있어요.`,2.2,0,true); return; }
+    if(info.total>=CAP){ G.ui.hint?.(tr("테라리움이 꽉 찼어요. {0}마리까지 키울 수 있어요.", CAP),2.2,0,true); return; }
     const r=candidateAt(sx,sy,type), p=G.r1.floorPoint(sx,sy); if(!p&&!r) return;
     ensureCup();
     const x=r?r.x:p.x, z=r?r.z:p.z;
@@ -308,7 +309,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     }
     if(!c.miss&&t>=T_LIFT) finishCapture();
   }
-  function finishMiss(){ cap=null; if(cupMesh) cupMesh.visible=false; env?.G?.ui?.hint?.('바퀴벌레 위를 눌러 컵으로 덮어 주세요.',1.4,0,true); }
+  function finishMiss(){ cap=null; if(cupMesh) cupMesh.visible=false; env?.G?.ui?.hint?.(tr('바퀴벌레 위를 눌러 컵으로 덮어 주세요.'),1.4,0,true); }
   function finishCapture(){
     const c=cap; cap=null; if(!c) return;
     const {G}=env; const r=c.r;

@@ -28,7 +28,7 @@ const patch=(page,kind)=>page.evaluate(async kind=>{
   return storeAPI.persistChanges(storeAPI.sceneChanges(window.start,next));
 },kind);
 async function openPair(fallback=false){
-  const ctx=await browser.newContext({viewport:{width:900,height:650},deviceScaleFactor:1});
+  const ctx=await browser.newContext({locale:'ko-KR',viewport:{width:900,height:650},deviceScaleFactor:1});
   if(fallback) await ctx.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined}));
   await ctx.route('https://cdn.jsdelivr.net/npm/three@0.170.0/**',route=>{
     const relative=route.request().url().split('three@0.170.0/')[1];

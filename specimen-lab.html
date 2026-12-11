@@ -64,6 +64,8 @@ button{font:inherit;border:0;color:inherit;-webkit-tap-highlight-color:transpare
 </div>
 </div>
 <script type="module">
+import { tr, translatePage } from './i18n.js';
+translatePage();
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {Tally} from './tally.js';
@@ -102,13 +104,13 @@ const DEFAULT_OPTIONS={
 let appOptions={...DEFAULT_OPTIONS};
 let started=true,appPaused=false,pageHidden=document.hidden,disposed=false;
 
-const SIDE_NAME={L:'왼쪽',R:'오른쪽'};
-const LEG_NAME={front:'앞다리',middle:'가운데다리',rear:'뒷다리'};
-const SEG_NAME={coxa:'밑마디',trochanter:'도래마디',femur:'넓적마디',tibia:'종아리마디',tarsus1:'발목 1마디',tarsus2:'발목 2마디',tarsus3:'발목 3마디',claw:'발톱'};
+const SIDE_NAME={L:tr('왼쪽'),R:tr('오른쪽')};
+const LEG_NAME={front:tr('앞다리'),middle:tr('가운데다리'),rear:tr('뒷다리')};
+const SEG_NAME={coxa:tr('밑마디'),trochanter:tr('도래마디'),femur:tr('넓적마디'),tibia:tr('종아리마디'),tarsus1:tr('발목 1마디'),tarsus2:tr('발목 2마디'),tarsus3:tr('발목 3마디'),claw:tr('발톱')};
 const TOOL_HINT={
-  tweezer:'터치 후 드래그로 집어 당긴다. 작은 부위가 먼저 잡히며, 핀 머리를 누르면 핀도 뽑힌다.',
-  pin:'고정할 부위를 누른다. 핀 머리를 다시 누르면 뺄 수 있다.',
-  camera:'한 손가락 또는 마우스 왼쪽 드래그로 회전하고, 휠이나 두 손가락으로 확대한다.'
+  tweezer:tr('터치 후 드래그로 집어 당긴다. 작은 부위가 먼저 잡히며, 핀 머리를 누르면 핀도 뽑힌다.'),
+  pin:tr('고정할 부위를 누른다. 핀 머리를 다시 누르면 뺄 수 있다.'),
+  camera:tr('한 손가락 또는 마우스 왼쪽 드래그로 회전하고, 휠이나 두 손가락으로 확대한다.')
 };
 
 const geometryCache=new Map();
@@ -634,10 +636,10 @@ class Specimen{
   }
   build(){
     // ── 몸통 뼈대: 가운데가슴(날개 밑), 뒷가슴, 앞가슴 등판(방패), 머리(등판 밑으로 숙임) ──
-    const mid=this.ellipsoid('thorax_mid',this.flipNode,v3(0,0,0),v3(.58,.16,.36),mat.body,{label:'중가슴',role:'core',fatal:.36,jointStrength:1});
-    const rear=this.ellipsoid('thorax_rear',mid.node,v3(0,-.01,-.42),v3(.62,.16,.34),mat.body,{label:'뒷가슴',role:'core',parentId:'thorax_mid',fatal:.24,jointStrength:.88,jointLocal:v3(0,.02,-.2)});
-    const pro=this.customPart('pronotum',mid.node,v3(0,.2,.44),sharedGeometry('pronotum',pronotumGeometry),mat.pronotum,{label:'앞가슴 등판',role:'core',parentId:'thorax_mid',fatal:.38,jointStrength:.93,jointLocal:v3(0,.12,.12)});
-    const head=this.customPart('head_core',pro.node,v3(0,-.24,.72),sharedGeometry('head',headGeometry),mat.head,{label:'머리',role:'core',parentId:'pronotum',fatal:.46,jointStrength:.86,jointLocal:v3(0,-.17,.48),meshRot:{x:.42},meshScale:v3(1.06,1.1,1.06)});
+    const mid=this.ellipsoid('thorax_mid',this.flipNode,v3(0,0,0),v3(.58,.16,.36),mat.body,{label:tr('중가슴'),role:'core',fatal:.36,jointStrength:1});
+    const rear=this.ellipsoid('thorax_rear',mid.node,v3(0,-.01,-.42),v3(.62,.16,.34),mat.body,{label:tr('뒷가슴'),role:'core',parentId:'thorax_mid',fatal:.24,jointStrength:.88,jointLocal:v3(0,.02,-.2)});
+    const pro=this.customPart('pronotum',mid.node,v3(0,.2,.44),sharedGeometry('pronotum',pronotumGeometry),mat.pronotum,{label:tr('앞가슴 등판'),role:'core',parentId:'thorax_mid',fatal:.38,jointStrength:.93,jointLocal:v3(0,.12,.12)});
+    const head=this.customPart('head_core',pro.node,v3(0,-.24,.72),sharedGeometry('head',headGeometry),mat.head,{label:tr('머리'),role:'core',parentId:'pronotum',fatal:.46,jointStrength:.86,jointLocal:v3(0,-.17,.48),meshRot:{x:.42},meshScale:v3(1.06,1.1,1.06)});
     // 겉에서 보이는 목 막 (머리를 떼면 드러나는 연한 막)
     // 머리 메시는 x .42 만큼 숙여져 있다. 머리에 붙는 것(턱·수염·더듬이 뿌리·눈)은 그 기울기를 따라 붙여야 표면에 닿는다.
     const HT=v3(1,0,0), tilt=(x,y,z,k=1)=>v3(x,y,z).applyAxisAngle(HT,.42*k);
@@ -654,12 +656,12 @@ class Specimen{
       const eyeUp=pTop.clone().sub(pBot);eyeUp.addScaledVector(eyeN,-eyeUp.dot(eyeN)).normalize();
       const eyeZ=v3().crossVectors(eyeN,eyeUp).normalize(),eyeE=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(eyeN,eyeUp,eyeZ)),'XYZ');
       const eyeRot={x:eyeE.x,y:eyeE.y,z:eyeE.z},eyePos=pMid.clone().addScaledVector(eyeN,-.008);   // 가운데를 표면에서 .008 만 묻는다
-      const eye=this.customPart(`eye_${side}`,head.node,eyePos,eyeGeo,mat.eye,{rot:eyeRot,label:`${SIDE_NAME[side]} 겹눈`,role:'eye',parentId:'head_core',small:true,jointStrength:.34});
+      const eye=this.customPart(`eye_${side}`,head.node,eyePos,eyeGeo,mat.eye,{rot:eyeRot,label:tr("{0} 겹눈", SIDE_NAME[side]),role:'eye',parentId:'head_core',small:true,jointStrength:.34});
       // 큰턱: 입이 아래를 향한다
       const mandSock=this.socket(head.node,tilt(s*.06,-.17,.07),v3(.06,.04,.06));
-      this.chain(`mandible_${side}`,head.node,'head_core',tilt(s*.075,-.17,.08),[tilt(-s*.35,-.78,.45,.6)],[.15],[[.065,.022]],mat.dark,()=>({id:`mandible_${side}`,label:`${SIDE_NAME[side]} 큰턱`,role:'jaw',small:true,jointStrength:.48,socket:mandSock,midCut:true}))[0].socket=mandSock;
+      this.chain(`mandible_${side}`,head.node,'head_core',tilt(s*.075,-.17,.08),[tilt(-s*.35,-.78,.45,.6)],[.15],[[.065,.022]],mat.dark,()=>({id:`mandible_${side}`,label:tr("{0} 큰턱", SIDE_NAME[side]),role:'jaw',small:true,jointStrength:.48,socket:mandSock,midCut:true}))[0].socket=mandSock;
       // 작은입수염
-      this.chain(`palp_${side}`,head.node,'head_core',tilt(s*.12,-.15,.09),[tilt(s*.45,-.28,.84,.6),tilt(s*.36,-.5,.78,.6),tilt(s*.24,-.72,.62,.6)],[.15,.13,.11],[[.024,.02],[.02,.016],[.016,.011]],mat.leg,i=>({label:`${SIDE_NAME[side]} 작은입수염 ${i+1}마디`,role:'palp',small:true,jointStrength:.25,midCut:true}));
+      this.chain(`palp_${side}`,head.node,'head_core',tilt(s*.12,-.15,.09),[tilt(s*.45,-.28,.84,.6),tilt(s*.36,-.5,.78,.6),tilt(s*.24,-.72,.62,.6)],[.15,.13,.11],[[.024,.02],[.02,.016],[.016,.011]],mat.leg,i=>({label:tr("{0} 작은입수염 {1}마디", SIDE_NAME[side], i+1),role:'palp',small:true,jointStrength:.25,midCut:true}));
       // 더듬이: 몸길이보다 길게. 굵은 밑마디 두 개 + 가늘어지는 채찍마디
       const AN=IS_SMALL?22:28,antDirs=[],antLens=[],antRadii=[];
       for(let i=0;i<AN;i++){
@@ -668,7 +670,7 @@ class Specimen{
         antLens.push(i===0?.12:i===1?.07:lerp(.2,.13,(i-2)/(AN-3))*(28/AN));
         const ra=i===0?.034:i===1?.026:lerp(.02,.0042,Math.pow((i-2)/(AN-3),.8));antRadii.push([ra,i===0?.028:i===1?.022:ra*.93]);
       }
-      const ant=this.chain(`antenna_${side}`,head.node,'head_core',tilt(s*.11,.1,.155),antDirs,antLens,antRadii,mat.antenna,i=>({label:`${SIDE_NAME[side]} 더듬이 ${i+1}마디`,role:'antenna',small:true,jointStrength:.18+.3*(1-i/AN)*.2,midCut:true}));
+      const ant=this.chain(`antenna_${side}`,head.node,'head_core',tilt(s*.11,.1,.155),antDirs,antLens,antRadii,mat.antenna,i=>({label:tr("{0} 더듬이 {1}마디", SIDE_NAME[side], i+1),role:'antenna',small:true,jointStrength:.18+.3*(1-i/AN)*.2,midCut:true}));
       ant.forEach((ap,i)=>{ap.animOffset=i*.45*(8/AN)+(side==='R'?0:1.7);ap.antN=AN});
     }
     // ── 배: 8마디 판이 앞에서 뒤로 기와처럼 겹친다 ──
@@ -680,20 +682,20 @@ class Specimen{
     for(let i=1;i<=8;i++){
       const a=ABD[i-1];const dz=i===1?-.4:-((prev.l+a.l)*.5*.8);const dy=i===1?-.01:-.012;
       const geo=sharedGeometry(`abd:${i}`,()=>abdomenGeometry(a.w,a.hd,a.hv,a.l));
-      const p=this.customPart(`abdomen_${i}`,parent,v3(0,dy,dz),geo,mat.abdomen,{label:`배 ${i}마디`,role:'abdomen',parentId,fatal:i<4?.13:.07,jointStrength:lerp(.72,.42,(i-1)/7),jointLocal:v3(0,dy,dz+a.l*.42)});
+      const p=this.customPart(`abdomen_${i}`,parent,v3(0,dy,dz),geo,mat.abdomen,{label:tr("배 {0}마디", i),role:'abdomen',parentId,fatal:i<4?.13:.07,jointStrength:lerp(.72,.42,(i-1)/7),jointLocal:v3(0,dy,dz+a.l*.42)});
       p.abdDims=a;parent=p.node;parentId=p.id;prev=a;
     }
     // 꼬리 감각돌기
     const tail=this.parts.get('abdomen_8');
     for(const side of ['L','R']){const s=side==='R'?1:-1;
-      this.chain(`cercus_${side}`,tail.node,'abdomen_8',v3(s*.1,.02,-.07),[v3(s*.34,.07,-.94),v3(s*.4,.05,-.92),v3(s*.46,.02,-.89),v3(s*.5,0,-.87)],[.1,.095,.085,.075],[[.03,.026],[.026,.021],[.021,.016],[.016,.008]],mat.leg,i=>({label:`${SIDE_NAME[side]} 꼬리감각돌기 ${i+1}마디`,role:'cercus',small:true,midCut:true,jointStrength:.2}));
+      this.chain(`cercus_${side}`,tail.node,'abdomen_8',v3(s*.1,.02,-.07),[v3(s*.34,.07,-.94),v3(s*.4,.05,-.92),v3(s*.46,.02,-.89),v3(s*.5,0,-.87)],[.1,.095,.085,.075],[[.03,.026],[.026,.021],[.021,.016],[.016,.008]],mat.leg,i=>({label:tr("{0} 꼬리감각돌기 {1}마디", SIDE_NAME[side], i+1),role:'cercus',small:true,midCut:true,jointStrength:.2}));
     }
     // ── 날개: 겉날개 두 장이 가운데서 겹친다 (오른쪽이 위). 몸을 따라 바깥쪽이 아래로 휜다 ──
     for(const side of ['L','R']){
       const s=side==='R'?1:-1,top=s>0;
-      const tg=this.wingPart(`forewing_${side}`,rear.node,v3(s*.03,top?.24:.222,.47),sharedGeometry(`tegmen:${s}`,()=>wingGeometry(s,{cx:.27,a:.5,len:3.0,p:2.35,drape:.45,tipDrop:.12,veins:true})),mat.tegmen,{label:`${SIDE_NAME[side]} 겉날개`,role:'wing',parentId:'thorax_rear',jointStrength:.5});tg.wingKind='tegmen';
+      const tg=this.wingPart(`forewing_${side}`,rear.node,v3(s*.03,top?.24:.222,.47),sharedGeometry(`tegmen:${s}`,()=>wingGeometry(s,{cx:.27,a:.5,len:3.0,p:2.35,drape:.45,tipDrop:.12,veins:true})),mat.tegmen,{label:tr("{0} 겉날개", SIDE_NAME[side]),role:'wing',parentId:'thorax_rear',jointStrength:.5});tg.wingKind='tegmen';
       tg.meshes[0].renderOrder=top?2:1;
-      const hw=this.wingPart(`hindwing_${side}`,rear.node,v3(s*.03,.2,.42),sharedGeometry(`hind:${s}`,()=>wingGeometry(s,{cx:.25,a:.4,len:2.55,p:2.1,drape:.5,tipDrop:.12,veins:true,fan:true})),mat.hind,{label:`${SIDE_NAME[side]} 속날개`,role:'wing',parentId:'thorax_rear',jointStrength:.22});hw.wingKind='hind';
+      const hw=this.wingPart(`hindwing_${side}`,rear.node,v3(s*.03,.2,.42),sharedGeometry(`hind:${s}`,()=>wingGeometry(s,{cx:.25,a:.4,len:2.55,p:2.1,drape:.5,tipDrop:.12,veins:true,fan:true})),mat.hind,{label:tr("{0} 속날개", SIDE_NAME[side]),role:'wing',parentId:'thorax_rear',jointStrength:.22});hw.wingKind='hind';
     }
     // ── 다리 6개: 앞다리는 앞으로, 가운데는 옆으로, 뒷다리는 뒤로 뻗고 발끝이 바닥을 짚는다 ──
     const legDefs=[
@@ -721,7 +723,7 @@ class Specimen{
       this.decorateSpines(t3,{count:Math.round(4*dense),lenMin:.02,lenMax:.035,tilt:.6,thick:.07});
       const clawNode=new THREE.Group();clawNode.position.set(0,0,0);t3.childAnchor.add(clawNode);const clawMeshes=[];
       const clawGeo=sharedGeometry('claw-torus',()=>new THREE.TorusGeometry(.045,.009,5,IS_SMALL?10:13,Math.PI*.72));for(const k of [-1,1]){const m=new THREE.Mesh(clawGeo,mat.dark);m.position.set(.012,0,k*.016);m.rotation.set(Math.PI/2,k*.5,-.9);clawNode.add(m);clawMeshes.push(m)}
-      const claw=this.addPart(`leg_${side}_${def.pair}_claw`,clawNode,clawMeshes,{label:`${SIDE_NAME[side]} ${LEG_NAME[def.pair]} 발톱`,role:'claw',parentId:t3.id,small:true,jointStrength:.15});for(const m of clawMeshes)addPickProxy(claw,m,{all:1.45});parts.push(claw);
+      const claw=this.addPart(`leg_${side}_${def.pair}_claw`,clawNode,clawMeshes,{label:tr("{0} {1} 발톱", SIDE_NAME[side], LEG_NAME[def.pair]),role:'claw',parentId:t3.id,small:true,jointStrength:.15});for(const m of clawMeshes)addPickProxy(claw,m,{all:1.45});parts.push(claw);
       this.legAnim.push({side:s,pair:def.pair,parts,phase:rand(TAU),baseYaw:parts[0].node.rotation.y,baseRot:parts.map(p=>p.node.rotation.clone())});
     }
     this.refreshGraph();
@@ -1079,7 +1081,7 @@ function resolveLooseFloor(rec){
 }
 Specimen.prototype.toggleFlip=function(){
   const F=this.flip;if(F.t<1)return false;
-  if(this.pins.length){toast('고정 핀부터 뺀다');return false}
+  if(this.pins.length){toast(tr('고정 핀부터 뺀다'));return false}
   cancelAction();F.on=!F.on;F.from=this.flipNode.rotation.z;F.to=F.on?(Math.random()<.5?Math.PI:-Math.PI):0;F.t=0;SFX.flipWhoosh();this.stimulate(.18);return true;
 };
 // 휙 들어 올려 공중에서 굴린 뒤 떨어뜨린다 (펼친 다리·더듬이가 판을 뚫지 않을 만큼 높이 띄운다)
@@ -1297,12 +1299,12 @@ function removePin(rec,{silent=false,stimulate=true,ooze=true}={}){
   if(ooze&&rec.part&&objectInScene(rec.part.node)){specimen.addFluid(hole,.022,2,false);specimen.registerWound(rec.part.node,hole,.2,false,12);if(!rec.part.state.detached)specimen.addTrauma(.035)}if(stimulate&&rec.part&&!rec.part.state.detached){specimen.stimulate(.12,rec.part);specimen.painImpulse=Math.max(specimen.painImpulse,.14)}if(!silent)SFX.unpin();updateStats(true);
 }
 function removePinsForSubtree(part,opts={}){if(!part)return;const parts=new Set(specimen.collectSubtree(part));for(const rec of [...specimen.pins])if(parts.has(rec.part))removePin(rec,opts)}
-function removeAllPins(){const had=specimen.pins.length;for(const p of [...specimen.pins])removePin(p,{silent:true});if(had){SFX.unpin();toast('고정 핀을 전부 뺐다')}}
+function removeAllPins(){const had=specimen.pins.length;for(const p of [...specimen.pins])removePin(p,{silent:true});if(had){SFX.unpin();toast(tr('고정 핀을 전부 뺐다'))}}
 
 let grab=null;
 const GRAB_TMP={target:new THREE.Vector3(),local:new THREE.Vector3(),delta:new THREE.Vector3()};
 function beginGrab(sel){
-  if(!sel)return;const p=sel.part;if(specimen.subtreeHasPins(p)){toast('고정 핀부터 뺀다');return}
+  if(!sel)return;const p=sel.part;if(specimen.subtreeHasPins(p)){toast(tr('고정 핀부터 뺀다'));return}
   const rec=specimen.findLooseRecord(p);p.userDragging=true;SFX.grab(p);
   grab={part:p,rec,sel,startWorld:p.worldPos(v3()),startLocal:p.node.position.clone(),parent:p.node.parent,plane:new THREE.Plane(v3(0,1,0),-sel.hit.point.y),last:sel.hit.point.clone()};if(rec)rec.dragging=true;triggerToolAction();
 }
@@ -1342,8 +1344,8 @@ function handleDown(e){
   if(disposed||appPaused)return;SFX.ensure();pointers.add(e.pointerId);pointer.x=e.clientX;pointer.y=e.clientY;
   if(pointers.size>1){pointer.multi=true;cancelAction();return}if(tool==='camera')return;
   e.preventDefault();canvas.setPointerCapture?.(e.pointerId);pointer.down=true;pointer.id=e.pointerId;pointer.startX=pointer.x;pointer.startY=pointer.y;pointer.moved=0;updateToolRig(pointer.x,pointer.y);
-  if(tool==='pin'){const pr=pickPin(pointer.x,pointer.y);if(pr)removePin(pr);else{const sel=pickPart(pointer.x,pointer.y);if(sel)startContactAction('pin',sel);else toast('고정할 부위를 정확히 누른다')}pointer.down=false;return}
-  if(tool==='tweezer'){const pr=pickPin(pointer.x,pointer.y);if(pr){removePin(pr);triggerToolAction();pointer.down=false;return}const sel=pickPart(pointer.x,pointer.y);if(sel)beginGrab(sel);else toast('집을 부위를 정확히 누른다')}
+  if(tool==='pin'){const pr=pickPin(pointer.x,pointer.y);if(pr)removePin(pr);else{const sel=pickPart(pointer.x,pointer.y);if(sel)startContactAction('pin',sel);else toast(tr('고정할 부위를 정확히 누른다'))}pointer.down=false;return}
+  if(tool==='tweezer'){const pr=pickPin(pointer.x,pointer.y);if(pr){removePin(pr);triggerToolAction();pointer.down=false;return}const sel=pickPart(pointer.x,pointer.y);if(sel)beginGrab(sel);else toast(tr('집을 부위를 정확히 누른다'))}
 }
 function handleMove(e){
   pointer.x=e.clientX;pointer.y=e.clientY;pointer.moved+=Math.hypot(e.movementX||0,e.movementY||0);if(tool!=='camera')updateToolRig(pointer.x,pointer.y);
@@ -1360,7 +1362,7 @@ const UI={hint:$('#hint'),toast:$('#toast'),partLabel:$('#partLabel'),intro:$('#
 let hintTimer=0,toastTimer=0,labelPart=null,statsT=0,lastStatsKey='',lastLabelText='';
 function showHint(text,dur=3.5){UI.hint.textContent=text||'';UI.hint.classList.toggle('show',!!text);clearTimeout(hintTimer);if(text)hintTimer=setTimeout(()=>UI.hint.classList.remove('show'),dur*1000)}
 function toast(text){UI.toast.textContent=text;UI.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>UI.toast.classList.remove('show'),1050)}
-function partStateText(p){const a=[];if(p.state.pinned)a.push('고정됨');if(p.state.detached)a.push('분리됨');return a.length?` · ${a.join(' · ')}`:''}
+function partStateText(p){const a=[];if(p.state.pinned)a.push(tr('고정됨'));if(p.state.detached)a.push(tr('분리됨'));return a.length?` · ${a.join(' · ')}`:''}
 function showPartLabel(p){if(!p){hidePartLabel();return}labelPart=p;const text=p.label+partStateText(p);if(text!==lastLabelText){lastLabelText=text;UI.partLabel.textContent=text}UI.partLabel.classList.add('show')}
 function hidePartLabel(){labelPart=null;lastLabelText='';UI.partLabel.classList.remove('show')}
 function resultSnapshot(){
@@ -1429,7 +1431,7 @@ function updateRemains(dt){
   }
 }
 // N번째 해부: 실험대에 새 바퀴벌레가 올라올 때마다(게임에서 집어 왔을 때·새 바퀴벌레·싹 치우기) 하나씩 센다
-function setOrdinal(n){const el=$('#ordinal');if(!el)return;el.textContent=n>0?`${n}번째 해부`:'';el.classList.toggle('show',n>0)}
+function setOrdinal(n){const el=$('#ordinal');if(!el)return;el.textContent=n>0?tr("{0}번째 해부", n):'';el.classList.toggle('show',n>0)}
 function resetSpecimen({silent=false,wipe=false}={}){
   const old=specimen;discardSpecimen(old,!wipe&&specimenUsed(old));
   if(wipe){
@@ -1438,7 +1440,7 @@ function resetSpecimen({silent=false,wipe=false}={}){
     fluidField.reset();clearDynamicGroup(fxGroup);SFX.wipe();
   }
   setOrdinal(Tally.add('dissect'));partSerial=0;specimen=new Specimen();prepBases(specimen);specimen.computeSystems();settleBaseHeight(specimen);lastStatsKey='';updateStats(true);setTool(firstEnabledTool());cameraHome();syncFlipLabel();
-  if(!silent)toast(wipe?'판을 싹 닦고 새 바퀴벌레를 올렸다':'새 바퀴벌레로 교체했다');return specimen;
+  if(!silent)toast(wipe?tr('판을 싹 닦고 새 바퀴벌레를 올렸다'):tr('새 바퀴벌레로 교체했다'));return specimen;
 }
 // 세로 화면(폰)에서는 더듬이 끝까지 다 들어오도록 화각을 조금 넓히고 카메라를 뒤로 뺀다. 가로 화면은 원래 그대로.
 function cameraHome(){const a=camera.aspect||1;camera.fov=a<1?46:38;camera.updateProjectionMatrix();const d=clamp(2.9/(Math.tan(camera.fov*Math.PI/360)*a),9.73,17.5);controls.target.set(0,.35,-.1);camera.position.set(0,.35+.673*d,-.1+.74*d);controls.update()}
@@ -1459,10 +1461,10 @@ function onReset(e){e.stopPropagation();e.preventDefault();SFX.ensure();resetSpe
 let wipeArmT=0;
 function onWipe(e){
   e.stopPropagation();e.preventDefault();SFX.ensure();const b=$('#wipeBtn');
-  if(performance.now()<wipeArmT){wipeArmT=0;b.textContent='싹 치우기';resetSpecimen({wipe:true});return}
-  wipeArmT=performance.now()+2200;b.textContent='한 번 더 누르면 치움';setTimeout(()=>{if(performance.now()>=wipeArmT)b.textContent='싹 치우기'},2300);
+  if(performance.now()<wipeArmT){wipeArmT=0;b.textContent=tr('싹 치우기');resetSpecimen({wipe:true});return}
+  wipeArmT=performance.now()+2200;b.textContent=tr('한 번 더 누르면 치움');setTimeout(()=>{if(performance.now()>=wipeArmT)b.textContent=tr('싹 치우기')},2300);
 }
-function syncFlipLabel(){$('#flipBtn').textContent=specimen.flip.on?'바로 놓기':'뒤집기'}
+function syncFlipLabel(){$('#flipBtn').textContent=specimen.flip.on?tr('바로 놓기'):tr('뒤집기')}
 function flipSpecimen(){SFX.ensure();if(specimen.toggleFlip())syncFlipLabel();return api}
 function onFlip(e){e.stopPropagation();e.preventDefault();flipSpecimen()}
 function onStart(e){e.stopPropagation();e.preventDefault();SFX.ensure();started=true;appPaused=false;UI.intro.classList.add('hide');showHint(TOOL_HINT[tool],5)}
@@ -1474,7 +1476,7 @@ $('#unpinBtn').addEventListener('pointerdown',onUnpin);$('#centerBtn').addEventL
 function hoverUpdate(){
   if(!started||appPaused||pointer.down||tool==='camera'||pointer.multi)return;
   const pr=pickPin(pointer.x,pointer.y);
-  if(pr){setTargetedPin(pr);labelPart=null;lastLabelText='';UI.partLabel.textContent='고정 핀 · 족집게로 누르면 뽑힌다';UI.partLabel.classList.add('show');return}
+  if(pr){setTargetedPin(pr);labelPart=null;lastLabelText='';UI.partLabel.textContent=tr('고정 핀 · 족집게로 누르면 뽑힌다');UI.partLabel.classList.add('show');return}
   const sel=pickPart(pointer.x,pointer.y);if(sel){showPartLabel(sel.part);updateTargetVisual(sel)}else{hidePartLabel();updateTargetVisual(null)}
 }
 function resize(){

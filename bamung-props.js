@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // bamung-props.js — 어항에 놓는 소품
 // 소품마다 ① 생김새 ② 바퀴가 못 지나가는 자리(foot) ③ 바퀴가 쓰는 자리(slots) ④ 움직임(update)을 정한다.
 // 좌표는 소품 자기 좌표: 바닥 y=0, 앞쪽(처음 놓을 때 카메라 쪽)이 +z. 바퀴 한 마리 몸길이는 0.156쯤.
@@ -89,7 +90,7 @@ function makeBox(){
   const grp=new THREE.Group();
   const side=kraftMat();
   // 앞면: 아래 가운데에 쥐구멍 같은 입구
-  const front=printedFace(512,200,(g,w,h)=>{ g.fillStyle='rgba(92,52,24,0.85)'; g.font='800 40px "Noto Sans KR","Apple SD Gothic Neo",sans-serif'; g.textAlign='center'; g.fillText('취급주의',w*0.5,h*0.33);
+  const front=printedFace(512,200,(g,w,h)=>{ g.fillStyle='rgba(92,52,24,0.85)'; g.font='800 40px "Noto Sans KR","Apple SD Gothic Neo",sans-serif'; g.textAlign='center'; g.fillText(tr('취급주의'),w*0.5,h*0.33);
     g.strokeStyle='rgba(92,52,24,0.85)'; g.lineWidth=5; g.strokeRect(w*0.12,h*0.12,w*0.76,h*0.36);
     // 유리컵 그림 (깨지기 쉬움 표시)
     g.beginPath(); g.moveTo(w*0.18,h*0.17); g.lineTo(w*0.215,h*0.37); g.lineTo(w*0.245,h*0.37); g.lineTo(w*0.28,h*0.17); g.stroke(); g.beginPath(); g.moveTo(w*0.23,h*0.37); g.lineTo(w*0.23,h*0.44); g.stroke();
@@ -101,7 +102,7 @@ function makeBox(){
   { const P=fg.attributes.position, uv=fg.attributes.uv; for(let i=0;i<P.count;i++) uv.setXY(i,(P.getX(i)+hw)/W,P.getY(i)/H); }
   mesh(fg,fmat,0,0,D/2-t,grp);
   box(W,H,t,side,0,H/2,-D/2+t/2,grp);
-  const sideTex=printedFace(256,160,(g,w,h)=>{ g.fillStyle='rgba(92,52,24,0.8)'; g.font='800 26px "Noto Sans KR",sans-serif'; g.textAlign='center'; g.fillText('이쪽이 위',w/2,h*0.78);
+  const sideTex=printedFace(256,160,(g,w,h)=>{ g.fillStyle='rgba(92,52,24,0.8)'; g.font='800 26px "Noto Sans KR",sans-serif'; g.textAlign='center'; g.fillText(tr('이쪽이 위'),w/2,h*0.78);
     g.lineWidth=6; g.strokeStyle='rgba(92,52,24,0.8)'; for(const x of [w*0.38,w*0.62]){ g.beginPath(); g.moveTo(x,h*0.6); g.lineTo(x,h*0.18); g.stroke(); g.beginPath(); g.moveTo(x-14,h*0.32); g.lineTo(x,h*0.16); g.lineTo(x+14,h*0.32); g.stroke(); } });
   const smat=std('#ffffff',{map:sideTex,roughness:0.88});
   for(const s of [-1,1]){ const m=box(t,H,D-2*t,smat,s*(W/2-t/2),H/2,0,grp); m.rotation.y=s>0?0:PI; }
@@ -196,7 +197,7 @@ function makeMatchbox(){
   const label=ctex(512,320,(g,w,h)=>{ g.fillStyle='#f4ead2'; g.fillRect(0,0,w,h); g.fillStyle='#d9342b'; g.fillRect(14,14,w-28,h-28); g.fillStyle='#f4ead2'; g.fillRect(30,30,w-60,h-60);
     g.fillStyle='#1f4f8a'; g.beginPath(); g.arc(w*0.3,h*0.5,h*0.26,0,TAU); g.fill();
     g.fillStyle='#ffd23f'; g.beginPath(); g.moveTo(w*0.3,h*0.3); g.bezierCurveTo(w*0.36,h*0.42,w*0.34,h*0.6,w*0.3,h*0.66); g.bezierCurveTo(w*0.26,h*0.6,w*0.24,h*0.42,w*0.3,h*0.3); g.fill();
-    g.fillStyle='#d9342b'; g.font='900 64px "Noto Sans KR",sans-serif'; g.textAlign='left'; g.fillText('성냥',w*0.52,h*0.5); g.font='700 26px "Noto Sans KR",sans-serif'; g.fillStyle='#1f4f8a'; g.fillText('안전성냥 · 50개비',w*0.52,h*0.66);
+    g.fillStyle='#d9342b'; g.font='900 64px "Noto Sans KR",sans-serif'; g.textAlign='left'; g.fillText(tr('성냥'),w*0.52,h*0.5); g.font='700 26px "Noto Sans KR",sans-serif'; g.fillStyle='#1f4f8a'; g.fillText(tr('안전성냥 · 50개비'),w*0.52,h*0.66);
     noiseFill(g,w,h,10); });
   const lm=std('#ffffff',{map:label,roughness:0.75});
   const sideM=std('#d9342b',{roughness:0.7});
@@ -619,27 +620,27 @@ function makeLamp(){
 // ══════════════════════════════════════════════════════════════════
 // 목록
 // ══════════════════════════════════════════════════════════════════
-export const PROP_CATS=[['hide','숨을 곳'],['ride','놀이기구'],['food','먹이·물'],['appliance','가전']];
+export const PROP_CATS=[['hide',tr('숨을 곳')],['ride',tr('놀이기구')],['food',tr('먹이·물')],['appliance',tr('가전')]];
 export const PROPS={
-  box:{label:'바퀴박스',cat:'hide',make:makeBox,max:2,sound:'cardboard'},
-  apt:{label:'골판지 아파트',cat:'hide',make:makeApartment,max:1,sound:'cardboard'},
-  eggs:{label:'계란판',cat:'hide',make:makeEggs,max:2,sound:'cardboard'},
-  tube:{label:'휴지심',cat:'hide',make:makeTube,max:2,sound:'cardboard'},
-  matchbox:{label:'성냥갑 침대',cat:'hide',make:makeMatchbox,max:2,sound:'cardboard'},
-  house:{label:'인형집',cat:'hide',make:makeHouse,max:1,sound:'plastic'},
-  sofa:{label:'소파',cat:'hide',make:makeSofa,max:1,sound:'soft'},
-  ferris:{label:'관람차',cat:'ride',make:makeFerris,max:1,sound:'plastic'},
-  teacups:{label:'커피잔',cat:'ride',make:makeTeacups,max:1,sound:'plastic'},
-  wheel:{label:'쳇바퀴',cat:'ride',make:makeWheel,max:1,sound:'plastic'},
-  coaster:{label:'롤러코스터',cat:'ride',make:makeCoaster,max:1,sound:'plastic'},
-  slide:{label:'미끄럼틀',cat:'ride',make:makeSlide,max:1,sound:'plastic'},
-  climb:{label:'클라이밍 벽',cat:'ride',make:makeClimbWall,max:1,sound:'wood'},
-  fountain:{label:'분수',cat:'food',make:makeFountain,max:1,sound:'ceramic'},
-  pool:{label:'수영장',cat:'food',make:makePool,max:1,sound:'plastic'},
-  dish:{label:'먹이 접시',cat:'food',make:makeDish,max:2,sound:'ceramic'},
-  bone:{label:'닭뼈',cat:'food',make:makeBone,max:1,sound:'soft'},
-  cola:{label:'콜라',cat:'food',make:makeCola,max:1,sound:'can'},
-  rice:{label:'밥',cat:'food',make:makeRice,max:1,sound:'ceramic'},
-  fan:{label:'선풍기',cat:'appliance',make:makeFan,max:1,sound:'plastic'},
-  lamp:{label:'스탠드',cat:'appliance',make:makeLamp,max:1,sound:'plastic'},
+  box:{label:tr('바퀴박스'),cat:'hide',make:makeBox,max:2,sound:'cardboard'},
+  apt:{label:tr('골판지 아파트'),cat:'hide',make:makeApartment,max:1,sound:'cardboard'},
+  eggs:{label:tr('계란판'),cat:'hide',make:makeEggs,max:2,sound:'cardboard'},
+  tube:{label:tr('휴지심'),cat:'hide',make:makeTube,max:2,sound:'cardboard'},
+  matchbox:{label:tr('성냥갑 침대'),cat:'hide',make:makeMatchbox,max:2,sound:'cardboard'},
+  house:{label:tr('인형집'),cat:'hide',make:makeHouse,max:1,sound:'plastic'},
+  sofa:{label:tr('소파'),cat:'hide',make:makeSofa,max:1,sound:'soft'},
+  ferris:{label:tr('관람차'),cat:'ride',make:makeFerris,max:1,sound:'plastic'},
+  teacups:{label:tr('커피잔'),cat:'ride',make:makeTeacups,max:1,sound:'plastic'},
+  wheel:{label:tr('쳇바퀴'),cat:'ride',make:makeWheel,max:1,sound:'plastic'},
+  coaster:{label:tr('롤러코스터'),cat:'ride',make:makeCoaster,max:1,sound:'plastic'},
+  slide:{label:tr('미끄럼틀'),cat:'ride',make:makeSlide,max:1,sound:'plastic'},
+  climb:{label:tr('클라이밍 벽'),cat:'ride',make:makeClimbWall,max:1,sound:'wood'},
+  fountain:{label:tr('분수'),cat:'food',make:makeFountain,max:1,sound:'ceramic'},
+  pool:{label:tr('수영장'),cat:'food',make:makePool,max:1,sound:'plastic'},
+  dish:{label:tr('먹이 접시'),cat:'food',make:makeDish,max:2,sound:'ceramic'},
+  bone:{label:tr('닭뼈'),cat:'food',make:makeBone,max:1,sound:'soft'},
+  cola:{label:tr('콜라'),cat:'food',make:makeCola,max:1,sound:'can'},
+  rice:{label:tr('밥'),cat:'food',make:makeRice,max:1,sound:'ceramic'},
+  fan:{label:tr('선풍기'),cat:'appliance',make:makeFan,max:1,sound:'plastic'},
+  lamp:{label:tr('스탠드'),cat:'appliance',make:makeLamp,max:1,sound:'plastic'},
 };

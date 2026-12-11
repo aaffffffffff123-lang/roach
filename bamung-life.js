@@ -7,6 +7,7 @@
 // 실제 습성: 대부분 쉬고, 좁은 틈을 좋아하고(벽·틈에 몸을 붙임), 빛과 바람을 피하고, 죽은 동료 근처는 피해 간다.
 import * as THREE from 'three';
 import { PetModel, applyDeco, ROACH_L } from './bamung-roach.js';
+import { tr } from './i18n.js';
 import { ALL_LINES, GREET, BLUE, BRIGHT, DECO_START, DECO_SELF, DECO_OTHER, MISSING, HEAL_AFTER } from './bamung-talk.js';
 import { typeTime } from './talk-bubble.js';
 import { voiceOf } from './roach-voice.js';
@@ -297,7 +298,7 @@ export class World{
     if(this.talk) this.endTalk();
     pk=pk||this.pickFor(p,q); if(!pk||!pk.lines.length) return false;
     const {a,b,lines,pool}=pk;
-    const T={id:++this.talkSeq,a,b,lines,pool,i:-1,lineT:0,next:walk?0.45:0.6,phase:'approach',fade:0,t:0,over:false,done:false,cut:false};
+    const T={id:++this.talkSeq,a,b,lineKeys:lines,lines:lines.map(line=>tr(line)),pool,i:-1,lineT:0,next:walk?0.45:0.6,phase:'approach',fade:0,t:0,over:false,done:false,cut:false};
     this.talk=T; this.talkCD=rand(15,30); a.stuck=0; b.stuck=0;
     a.setAct({type:'talk',talk:T,other:b,role:'a'});
     b.setAct({type:'talk',talk:T,other:a,role:'b'});
@@ -336,7 +337,7 @@ export class World{
   startSolo(p,line,pool){
     if(this.talk) this.endTalk();
     if(!line) return false;
-    const T={id:++this.talkSeq,a:p,b:null,solo:true,lines:[line],pool,i:-1,lineT:0,next:0.5,phase:'talk',fade:0,t:0,over:false,done:false,cut:false};
+    const T={id:++this.talkSeq,a:p,b:null,solo:true,lineKeys:[line],lines:[pool==='missing'?line:tr(line)],pool,i:-1,lineT:0,next:0.5,phase:'talk',fade:0,t:0,over:false,done:false,cut:false};
     this.talk=T; this.talkCD=rand(15,30); p.stuck=0;
     p.setAct({type:'talk',talk:T,other:null,role:'a',walk:false});
     return true;
@@ -378,7 +379,7 @@ export class World{
       const ms=this.pickMissing(L);
       if(ms){
         const t=this.bagPick('missing')[0];
-        if(t&&this.startSolo(ms.p,fillName(t,ms.m.name),'missing')){ this.talk.missing=ms.m; this.talk.missingTemplate=t; return; }
+        if(t&&this.startSolo(ms.p,fillName(tr(t),ms.m.name),'missing')){ this.talk.missing=ms.m; this.talk.missingTemplate=t; return; }
       }
       // 혼자 남았으면 지금 마음에 맞는 혼잣말을 한다.
       const alone=this.pets.filter(p=>!p.dead&&!p.away);
@@ -424,7 +425,7 @@ export class World{
       if(T.i<T.lines.length-1){
         T.i++; T.lineT=0; T.heard=false;
         const who=T.i%2===0?T.a:T.b, line=T.lines[T.i];
-        this.rememberLine(T.missingTemplate||line);
+        this.rememberLine(T.missingTemplate||T.lineKeys[T.i]);
         T.typeEnd=typeTime(line,who.voice?.speed||1);
         T.next=T.typeEnd+readingPause(line);
         this.events.talkLine?.(T,who);

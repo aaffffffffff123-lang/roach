@@ -11,7 +11,7 @@ const fontOf=px=>`700 ${px}px ${BUBBLE_FAMILY}`;
 
 // ───────── 글자 찍히는 박자 (목소리와 같이 쓴다) ─────────
 export const TYPE={syl:0.072, space:0.05, punct:0.17};   // 글자 하나 · 띄어쓰기 · 문장부호마다 걸리는 시간(초). speed가 크면 빨라진다
-const isSpace=ch=>/\s/.test(ch), isPunct=ch=>/[.,!?…~]/.test(ch);
+const isSpace=ch=>/\s/.test(ch), isPunct=ch=>/[.,!?…~。！？、，～〜]/.test(ch);
 /** 글자마다 찍히는 시각: {steps:[{t,ch,kind}], total} */
 export function typeSteps(text,speed=1){
   const steps=[]; let t=0;

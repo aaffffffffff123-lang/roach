@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // care-mode.js — 1라운드 「구급상자」: 바닥에 깔린 바퀴벌레 시체를 족집게로 집어 와 간병 화면(care-room.html)에 눕힌다 (index.html에서 불러 쓴다)
 // 시체 모양(짜부된 몸통·진물·다리 여섯 개 자리)은 게임이 바닥에 깔아 둔 그대로 넘긴다.
 // 집어 간 시체는 바닥에서 없어지고 돌아오지 않는다. 바닥에 밴 진물 자국은 그대로 남는다.
@@ -29,7 +30,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
 `;
   document.head.appendChild(style);
   const layer=document.createElement('div'); layer.id='careLayer'; layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<iframe id="careFrame" title="간병" allow="autoplay"></iframe><button id="careBack" type="button" aria-label="게임으로 돌아가기">돌아가기</button>';
+  layer.innerHTML=`<iframe id="careFrame" title="${tr('간병')}" allow="autoplay"></iframe><button id="careBack" type="button" aria-label="${tr('게임으로 돌아가기')}">${tr('돌아가기')}</button>`;
   document.body.appendChild(layer);
   const frame=layer.querySelector('#careFrame'), back=layer.querySelector('#careBack');
   back.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); close(); });
@@ -119,7 +120,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
     rig.userData.setGrip(1); sfx.miss();
     setTimeout(()=>{ if(!rig||cap) return; rig.userData.setGrip(0); if(!(lastPointer&&lastPointer.type==='mouse')) rig.visible=false; },140);
     const any=(G.corpses?.list||[]).some(alive);
-    G.ui.hint?.(any?'바퀴벌레 시체를 정확히 눌러 주세요.':'바닥에 아직 시체가 없습니다.',1.5,0,true);
+    G.ui.hint?.(any?tr('바퀴벌레 시체를 정확히 눌러 주세요.'):tr('바닥에 아직 시체가 없습니다.'),1.5,0,true);
   }
   function tryCapture(sx,sy,type){
     if(cap||open) return;
@@ -161,7 +162,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
     const {G,THREE}=env;
     G.r1.used?.add('kit'); G.r1.touch?.(); preload();
     let payload=null;
-    try{ payload=corpsePayload(c); }catch(err){ console.error(err); G.ui.hint?.('이 시체는 집을 수 없습니다.',1.4,0,true); return; }
+    try{ payload=corpsePayload(c); }catch(err){ console.error(err); G.ui.hint?.(tr('이 시체는 집을 수 없습니다.'),1.4,0,true); return; }
     const carry=buildCarry(c); G.r1.grp.add(carry);
     G.corpses.drop(c);                                  // 바닥에서 없앤다 (진물 자국은 바닥 그림이라 남는다)
     cap={c,carry,payload,t:0,x:c.x,z:c.z,h:c.h,yaw:camYaw(),gripped:false,lifted:false,
@@ -194,7 +195,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
       else{
         pendingOpen=true;
         if(t>CAP_LIFT+10){                            // 10초가 지나도 간병 화면을 못 열면 시체를 내려놓고 다음에 다시 불러온다
-          dropBack(); G().ui.hint?.('간병 화면을 열지 못했습니다. 잠시 뒤 다시 해 보세요.',2.2,0,true);
+          dropBack(); G().ui.hint?.(tr('간병 화면을 열지 못했습니다. 잠시 뒤 다시 해 보세요.'),2.2,0,true);
         }
       }
     }
@@ -229,7 +230,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
     try{ room()?.sleep?.(); }catch(err){}
     layer.classList.remove('open'); layer.setAttribute('aria-hidden','true'); gameFrame.classList.remove('covered');
     open=false;
-    if(env){ const {G}=env; G.sleep=false; G.paused=pausedBefore; G.r1.touch?.(); G.input.reset?.(); if(G.state==='r1') G.ui.hint?.('구급상자로 다른 시체도 집어 올 수 있습니다.',1.6,.1,true); }
+    if(env){ const {G}=env; G.sleep=false; G.paused=pausedBefore; G.r1.touch?.(); G.input.reset?.(); if(G.state==='r1') G.ui.hint?.(tr('구급상자로 다른 시체도 집어 올 수 있습니다.'),1.6,.1,true); }
     setTimeout(()=>{ closeBusy=false; },160);
   }
 
@@ -237,7 +238,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
   function addSlot(){
     const {G,gameWindow}=env, doc=gameWindow.document;
     if(doc.getElementById('kit-slot')) return;
-    const slot=doc.createElement('div'); slot.id='kit-slot'; slot.className='slot'; slot.textContent='구급상자'; slot.title='구급상자';
+    const slot=doc.createElement('div'); slot.id='kit-slot'; slot.className='slot'; slot.textContent=tr('구급상자'); slot.title=tr('구급상자');
     slot.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); env.GSFX?.ensure?.(); select(); });
     const col=doc.getElementById('wcol'), after=doc.getElementById('slime-slot')||doc.getElementById('tweezer-slot')||G.ui.slotEls.hand;
     col.insertBefore(slot,after?after.nextSibling:col.firstChild);
@@ -246,7 +247,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
   function select(){
     const {G}=env; if(!G||G.state!=='r1'||open||cap) return;
     G.r1.cancel?.(); G.r1.selectItem('kit'); preload();
-    if(!hintShown){ hintShown=true; G.ui.hint?.('바닥의 바퀴벌레 시체를 누르면 집어 옵니다.',2.4,0,true); }
+    if(!hintShown){ hintShown=true; G.ui.hint?.(tr('바닥의 바퀴벌레 시체를 누르면 집어 옵니다.'),2.4,0,true); }
     if(lastPointer) pointRig(lastPointer.x,lastPointer.y,lastPointer.type==='mouse');
   }
 

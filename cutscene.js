@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // cutscene.js — 1라운드에서 죽이다 보면 가끔 뜨는 바퀴 두 마리의 대화 창 (index.html에서 불러 쓴다)
 // 편지가 뜰 차례에 편지 대신 뜬다. 게임을 멈추고 가운데에 창을 띄워 cutscene.html을 튼 뒤,
 // 대화가 끝나면 그대로 창을 닫고 게임을 이어 간다. 창 안 장면은 처음 한 번만 불러 두고 계속 쓴다.
@@ -14,7 +15,7 @@ export function createCutscene({getG=()=>null,getSfx=()=>null,onClose=null}={}){
 `;
   document.head.appendChild(style);
   const layer=document.createElement('div'); layer.id='cutLayer'; layer.setAttribute('aria-hidden','true');
-  layer.innerHTML='<div id="cutWin"><iframe id="cutFrame" title="바퀴벌레 대화" tabindex="-1"></iframe></div>';
+  layer.innerHTML=`<div id="cutWin"><iframe id="cutFrame" title="${tr('바퀴벌레 대화')}" tabindex="-1"></iframe></div>`;
   document.body.appendChild(layer);
   const frame=layer.querySelector('#cutFrame');
 

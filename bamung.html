@@ -193,6 +193,8 @@ body.deco #empty,body.edit #empty{display:none}
 <div id="err" role="alert"></div>
 
 <script type="module">
+import { tr, translatePage } from './i18n.js';
+translatePage();
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -264,8 +266,8 @@ function save(){
     Promise.resolve(pending).then(()=>{
       // The writer receives no storage event for its own compaction (e.g. the last sticker slot).
       if(awake && !document.hidden && delta.pets?.some(op=>op.deco)) refreshResidents();
-    }).catch(err=>console.warn('테라리움 저장 대기',err));
-  }catch(err){ console.warn('테라리움 저장 실패',err); }
+    }).catch(err=>console.warn(tr('테라리움 저장 대기'),err));
+  }catch(err){ console.warn(tr('테라리움 저장 실패'),err); }
 }
 function saveSoon(s=0.7){ saveIn=saveIn?Math.min(saveIn,s):s; }
 function syncStore(){
@@ -281,7 +283,7 @@ function syncStore(){
 const canvas=$('gl');
 let renderer;
 try{ renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'}); }
-catch(e){ showError('이 기기에서는 3D 화면을 열 수 없어요.'); throw e; }
+catch(e){ showError(tr('이 기기에서는 3D 화면을 열 수 없어요.')); throw e; }
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.04;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -361,7 +363,7 @@ function buildDeskDecor(){
     const leaf=phys('#8fc49a',{roughness:0.45,clearcoat:0.3}), leaf2=phys('#b7d9a6',{roughness:0.45,clearcoat:0.3});
     for(let i=0;i<14;i++){ const a=i*2.4, r=i<6?0.012:0.03, l=new THREE.Mesh(new THREE.SphereGeometry(0.022,12,8),i%3?leaf:leaf2); l.scale.set(0.55,0.32,1); l.position.set(Math.cos(a)*r,0.088+0.012+(i<6?0.012:0),Math.sin(a)*r); l.rotation.y=-a+PI/2; l.rotation.x=i<6?-0.6:-0.2; l.castShadow=true; pot.add(l); } }
   { const nb=new THREE.Group(); nb.position.set(-0.7,DESK_Y,-1.05); nb.rotation.y=-0.35; grp.add(nb);
-    const cover=ctex(256,320,(g,w,h)=>{ g.fillStyle='#8fbfae'; g.fillRect(0,0,w,h); g.fillStyle='rgba(255,255,255,.12)'; for(let y=0;y<h;y+=6) g.fillRect(0,y,w,2); g.fillStyle='#fffaf0'; g.fillRect(36,70,184,74); g.fillStyle='#4a3320'; g.font='700 40px Gaegu, "Noto Sans KR", sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('관찰 일지',128,108); grain(g,w,h,8); });
+    const cover=ctex(256,320,(g,w,h)=>{ g.fillStyle='#8fbfae'; g.fillRect(0,0,w,h); g.fillStyle='rgba(255,255,255,.12)'; for(let y=0;y<h;y+=6) g.fillRect(0,y,w,2); g.fillStyle='#fffaf0'; g.fillRect(36,70,184,74); g.fillStyle='#4a3320'; g.font='700 40px Gaegu, "Noto Sans KR", sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(tr('관찰 일지'),128,108); grain(g,w,h,8); });
     const paper=std('#f7f1e3',{roughness:0.9});
     const b=mesh(new THREE.BoxGeometry(0.26,0.016,0.32),[paper,paper,std('#ffffff',{map:cover,roughness:0.75}),paper,paper,paper],0,0.008,0,nb);
     const ringM=new THREE.MeshStandardMaterial({color:'#cfd4d8',metalness:0.85,roughness:0.3});
@@ -749,7 +751,7 @@ function finishEdit(force=false){
   if(!placeOK(inst,inst.x,inst.z,inst.rot)){
     const n=nudgeSpot(inst);
     if(n) setPropPos(inst,n.x,n.z);
-    else if(!force){ toast('여기에는 놓을 수 없어요. 조금 옮겨 주세요.'); return false; }
+    else if(!force){ toast(tr('여기에는 놓을 수 없어요. 조금 옮겨 주세요.')); return false; }
     else setPropPos(inst,edit.orig.x,edit.orig.z,edit.orig.rot);
   }
   inst.editing=false; inst.group.position.y=0;
@@ -870,7 +872,7 @@ function arrive(opts={}){
     if(!p||p.dead) return null;
     if(world.talk?.a===p||world.talk?.b===p) world.endTalk();
   }else{
-    if(store.pets.length>=CAP){ toast('테라리움이 꽉 찼어요.'); return null; }
+    if(store.pets.length>=CAP){ toast(tr('테라리움이 꽉 찼어요.')); return null; }
     const rec=makeResident(store.pets,store.nextNo++,cleanName(opts.name));
     const spot=world.randomFree(40,false); rec.x=spot.x; rec.z=spot.z; rec.h=rand(TAU);
     store.pets.push(rec); p=spawnPet(rec);
@@ -894,7 +896,7 @@ function checkAges(){
     }
   }
 }
-EV.died=(p)=>{ world.relapse(p); p.rec.toldDead=1; toast(`${p.name}${jo(p.name,'이/가')} 천수를 누렸어요.`,3.2); if(cam.follow===p) stopFollow(); save(); refreshHud(); if(card.pet===p) openCard(p); };
+EV.died=(p)=>{ world.relapse(p); p.rec.toldDead=1; toast(tr("{0}{1} 천수를 누렸어요.", p.name, jo(p.name,'이/가')),3.2); if(cam.follow===p) stopFollow(); save(); refreshHud(); if(card.pet===p) openCard(p); };
 function bury(p){
   const r=p.rec;
   world.noteMissing(p);   // 시체가 테라리움에서 치워진 뒤부터 남은 놈들이 하루 동안 찾는다 (누워 있는 동안엔 안 찾는다)
@@ -904,7 +906,7 @@ function bury(p){
   const i=world.pets.indexOf(p); if(i>=0) world.pets.splice(i,1);
   p.buried=true; petRoot.remove(p.m.g); updateShadowBudget();
   rebuildGraves(); S.bury();
-  toast(`${p.name}${jo(p.name,'을/를')} 묻어 주었어요.`,3);
+  toast(tr("{0}{1} 묻어 주었어요.", p.name, jo(p.name,'을/를')),3);
   save(); postCount(); refreshHud();
 }
 // ───────── 족집게 (게임 창 안에서만) ─────────
@@ -1001,8 +1003,8 @@ const grabbable=q=>!!q&&!q.dead&&!q.away&&!q.buried&&!q.hidden&&q.m.g.visible&&!
 function startTweezer(){
   if(!LAB_OK) return;
   closeSheets();
-  if(!alive().length){ toast(world.pets.length?'집을 수 있는 바퀴가 없어요.':'아직 집을 바퀴가 없어요.'); return; }
-  setMode('tweezer'); toast('집어 올릴 바퀴를 눌러 주세요.');
+  if(!alive().length){ toast(world.pets.length?tr('집을 수 있는 바퀴가 없어요.'):tr('아직 집을 바퀴가 없어요.')); return; }
+  setMode('tweezer'); toast(tr('집어 올릴 바퀴를 눌러 주세요.'));
   warmLab();
   if(twMouse) hoverTweezer(twMouse.x,twMouse.y);
 }
@@ -1030,7 +1032,7 @@ function tweezerTap(x,y,mouse){
   const p=pickPet(x,y,mouse,grabbable);
   if(p){ startGrab(p); return; }
   const gone=pickPet(x,y,mouse,q=>q.dead||q.act?.type==='dying');   // 죽은 놈(또는 죽어 가는 놈)은 집지 않는다
-  missSnap(x,y,gone?'살아 있는 바퀴만 집을 수 있어요.':'바퀴 몸통을 눌러 주세요.');
+  missSnap(x,y,gone?tr('살아 있는 바퀴만 집을 수 있어요.'):tr('바퀴 몸통을 눌러 주세요.'));
 }
 /** 빗나갔다: 누른 자리에서 허공을 딸깍 집는다 */
 function missSnap(x,y,msg){
@@ -1097,7 +1099,7 @@ function updateTweezer(dt){
   if(labReady){ finishGrab(); return; }
   // 실험실이 아직 안 떴으면 든 채로 버둥대게 둔다. 한참 지나도 안 뜨면 내려놓는다
   if(!g.asked){ g.asked=true; warmLab(); }
-  if(t>TW_LIFT+TW_WAIT){ cancelGrab(); toast('지금은 집어 갈 수 없어요. 잠시 뒤 다시 해 보세요.',2.6); try{ parent.postMessage({type:'bamung-lab-giveup'},location.origin); }catch(e){} }
+  if(t>TW_LIFT+TW_WAIT){ cancelGrab(); toast(tr('지금은 집어 갈 수 없어요. 잠시 뒤 다시 해 보세요.'),2.6); try{ parent.postMessage({type:'bamung-lab-giveup'},location.origin); }catch(e){} }
 }
 /** 다 들어 올렸다: 테라리움에서 빼고(무덤 없음), 꾸밈 그대로 게임 창에 넘긴다. 게임 창이 테라리움을 닫고 실험실을 연다 */
 function finishGrab(){
@@ -1161,7 +1163,7 @@ EV.bowFall=(p)=>{ const D=p.rec.deco; if(!D?.abow||D.abow.on===false||p.away) re
 function restoreFallen(e){
   const p=world.pets.find(q=>q.id===e.f.petId); removeFallen(e);
   if(p&&!p.dead){ p.hatGrace=Math.max(p.hatGrace||0,20); const D=p.rec.deco||(p.rec.deco={}); if(e.f.type==='hat'&&D.hat) D.hat.on=true; if(e.f.type==='bow'&&D.abow) D.abow.on=true; applyDeco(p.m,D); clipToTank(p,!p.away); p.inspectT=Math.max(p.inspectT,5); p.labelT=Math.max(p.labelT,2.5);
-    toast(e.f.type==='hat'?`${p.name}에게 모자를 다시 씌워 줬어요.`:`${p.name}에게 리본을 다시 달아 줬어요.`); }
+    toast(e.f.type==='hat'?tr("{0}에게 모자를 다시 씌워 줬어요.", p.name):tr("{0}에게 리본을 다시 달아 줬어요.", p.name)); }
   S.restore(); saveSoon();
 }
 
@@ -1271,11 +1273,11 @@ let toastT=0;
 function toast(msg,sec=2.4){ const e=$('toast'); e.textContent=msg; e.classList.add('show'); toastT=sec; }
 function refreshHud(){
   const n=alive().length, dead=world.pets.length-n;
-  $('count').textContent=n||dead?`바퀴 ${n}마리${dead?` · 떠난 바퀴 ${dead}`:''}`:'빈 테라리움';
-  const f=$('follow'); if(cam.follow){ f.innerHTML=''; f.append(`${cam.follow.name} 따라 보는 중`); const i=document.createElement('i'); i.textContent=' 그만'; f.append(i); f.classList.add('show'); } else f.classList.remove('show');
+  $('count').textContent=n||dead?tr("바퀴 {0}마리{1}", n, dead?tr(" · 떠난 바퀴 {0}", dead):''):tr('빈 테라리움');
+  const f=$('follow'); if(cam.follow){ f.innerHTML=''; f.append(tr("{0} 따라 보는 중", cam.follow.name)); const i=document.createElement('i'); i.textContent=tr(' 그만'); f.append(i); f.classList.add('show'); } else f.classList.remove('show');
   const e=$('empty'); const empty=!world.pets.length;
   e.classList.toggle('show',empty&&mode==='watch');
-  if(empty) e.innerHTML=EMBED?'아직 아무도 없어요<small>1라운드에서 「컵」으로 바퀴벌레를 데려와 주세요.</small>':'아직 아무도 없어요<small>게임 1라운드에서 「컵」으로 바퀴벌레를 데려올 수 있어요.</small>';
+  if(empty) e.innerHTML=EMBED?tr('아직 아무도 없어요<small>1라운드에서 「컵」으로 바퀴벌레를 데려와 주세요.</small>'):tr('아직 아무도 없어요<small>게임 1라운드에서 「컵」으로 바퀴벌레를 데려올 수 있어요.</small>');
   for(const b of $('bar').querySelectorAll('button')){ const a=b.dataset.a; b.classList.toggle('on',(a==='names'&&namesAll)||(a==='deco'&&mode==='pick')||(a==='tweezer'&&mode==='tweezer')); }
 }
 $('follow').addEventListener('click',e=>{ e.stopPropagation(); stopFollow(); S.ui(); });
@@ -1309,7 +1311,7 @@ function updateLabels(dt){
   for(let i=transient.length-1;i>=0;i--){ const t=transient[i]; if(t.t<=0){ transient.splice(i,1); continue; } toScreen(t.pos,_sa); if(_sa.ok) kept.push({x:_sa.x,y:_sa.y,ids:t.ids||[],cls:t.cls,text:t.text}); }
   let n=0;
   for(const k of kept){ const e=labelEl(n++);
-    const ids=k.ids, text=k.text||(ids.length>1?`${ids[0].name} 외 ${ids.length-1}`:ids[0].name);
+    const ids=k.ids, text=k.text||(ids.length>1?tr("{0} 외 {1}", ids[0].name, ids.length-1):ids[0].name);
     if(e.__text!==text){ e.textContent=text; e.__text=text; }
     const cls='lb show'+(k.cls?' '+k.cls:''); if(e.className!==cls) e.className=cls;
     e.__ids=ids; e.style.transform=`translate3d(${k.x.toFixed(1)}px,${k.y.toFixed(1)}px,0) translate(-50%,-100%)`; }
@@ -1371,7 +1373,7 @@ function onLabel(ids){ if(!ids||!ids.length||mode==='deco'||grab) return; wakeUi
     const choices=ids.filter(grabbable);
     if(choices.length===1) startGrab(choices[0]);
     else if(choices.length) openChooser(choices);
-    else toast('지금 집을 수 있는 바퀴가 없어요.');
+    else toast(tr('지금 집을 수 있는 바퀴가 없어요.'));
     return;
   }   // 족집게를 들고 이름표를 누르면 그 놈을 집는다
   S.ui();
@@ -1393,46 +1395,46 @@ function openProps(){
     const row=document.createElement('div'); row.className='chips'; box.appendChild(row);
     for(const k in PROPS){ const d=PROPS[k]; if(d.cat!==cat) continue; const n=propCount(k);
       const b=document.createElement('button'); b.type='button'; b.className='chip'+(n?' has':''); b.textContent=d.label;
-      if(n){ const s=document.createElement('span'); s.className='n'; s.textContent=d.max>1?`${n}/${d.max}`:'놓음'; b.appendChild(s); }
+      if(n){ const s=document.createElement('span'); s.className='n'; s.textContent=d.max>1?`${n}/${d.max}`:tr('놓음'); b.appendChild(s); }
       b.addEventListener('click',e=>{ e.stopPropagation(); onPropChip(k); }); row.appendChild(b); }
   }
   sheet.classList.add('open'); sheet.setAttribute('aria-hidden','false'); S.ui();
 }
 function onPropChip(k){
   const d=PROPS[k], n=propCount(k);
-  if(n>=d.max){ const ex=world.props.find(p=>p.k===k); closeSheets(); if(ex){ startEdit(ex); toast(`${d.label}${jo(d.label,'은/는')} ${d.max>1?`${d.max}개까지`:'하나만'} 놓을 수 있어요. 옮기거나 치워 보세요.`,2.8); } return; }
-  if(world.props.length>=PROP_TOTAL){ toast('소품이 너무 많아요. 하나 치워 주세요.'); return; }
+  if(n>=d.max){ const ex=world.props.find(p=>p.k===k); closeSheets(); if(ex){ startEdit(ex); toast(tr("{0}{1} {2} 놓을 수 있어요. 옮기거나 치워 보세요.", d.label, jo(d.label,'은/는'), d.max>1?tr("{0}개까지", d.max):tr('하나만')),2.8); } return; }
+  if(world.props.length>=PROP_TOTAL){ toast(tr('소품이 너무 많아요. 하나 치워 주세요.')); return; }
   const inst=makeProp(k); if(!inst) return;
   const s=findSpot(inst,{nearX:cam.tgt.x,nearZ:cam.tgt.z});
-  if(!s){ toast('놓을 자리가 없어요. 다른 소품을 치우거나 옮겨 주세요.',2.8); return; }
+  if(!s){ toast(tr('놓을 자리가 없어요. 다른 소품을 치우거나 옮겨 주세요.'),2.8); return; }
   inst.x=s.x; inst.z=s.z; inst.rot=s.r; addProp(inst); closeSheets();
   startEdit(inst); S.place(d.sound); saveSoon();
-  toast('끌어서 옮기고, 다 되면 「다 됐어요」를 눌러 주세요.',2.6);
+  toast(tr('끌어서 옮기고, 다 되면 「다 됐어요」를 눌러 주세요.'),2.6);
 }
 function statusOf(p){
   if(p.dead) return '';
   const a=p.act; if(!a) return '';
-  if(p.hidden){ const L=PROPS[a.slot?.prop?.k]?.label; return L?`${L} 안에 있음`:'숨어 있음'; }
+  if(p.hidden){ const L=PROPS[a.slot?.prop?.k]?.label; return L?tr("{0} 안에 있음", L):tr('숨어 있음'); }
   const L=PROPS[a.slot?.prop?.k]?.label||'';
   switch(a.type){
-    case 'rest': return '쉬는 중';
-    case 'talk': return a.other?`${a.other.name}${jo(a.other.name,'과/와')} 이야기하는 중`:a.talk?.solo?'혼잣말하는 중':'이야기하는 중';
-    case 'groom': return a.leg?'다리 손질 중':'더듬이 손질 중';
-    case 'walk': return a.slot?`${L} 쪽으로 가는 중`:'어슬렁거리는 중';
-    case 'feed': return a.kind==='eat'?'먹는 중':'물 마시는 중';
-    case 'hide': return `${L} 드나드는 중`;
-    case 'path': return a.kind==='glass'?'유리 벽 타는 중':a.kind==='oneway'?`${L} 타는 중`:`${L}에 올라가 있음`;
-    case 'queue': return '관람차 기다리는 중';
-    case 'cabin': return '관람차 타는 중';
-    case 'cup': return '커피잔 타는 중';
-    case 'wheel': return '쳇바퀴 타는 중';
-    case 'swim': return '헤엄치는 중';
-    case 'onback': return '뒤집혀서 버둥대는 중';
-    case 'flee': return '도망가는 중';
-    case 'meet': return '더듬이로 인사하는 중';
-    case 'investigate': return '살펴보는 중';
-    case 'drop': return '떨어지는 중';
-    case 'dying': return '기운이 없음';
+    case 'rest': return tr('쉬는 중');
+    case 'talk': return a.other?tr("{0}{1} 이야기하는 중", a.other.name, jo(a.other.name,'과/와')):a.talk?.solo?tr('혼잣말하는 중'):tr('이야기하는 중');
+    case 'groom': return a.leg?tr('다리 손질 중'):tr('더듬이 손질 중');
+    case 'walk': return a.slot?tr("{0} 쪽으로 가는 중", L):tr('어슬렁거리는 중');
+    case 'feed': return a.kind==='eat'?tr('먹는 중'):tr('물 마시는 중');
+    case 'hide': return tr("{0} 드나드는 중", L);
+    case 'path': return a.kind==='glass'?tr('유리 벽 타는 중'):a.kind==='oneway'?tr("{0} 타는 중", L):tr("{0}에 올라가 있음", L);
+    case 'queue': return tr('관람차 기다리는 중');
+    case 'cabin': return tr('관람차 타는 중');
+    case 'cup': return tr('커피잔 타는 중');
+    case 'wheel': return tr('쳇바퀴 타는 중');
+    case 'swim': return tr('헤엄치는 중');
+    case 'onback': return tr('뒤집혀서 버둥대는 중');
+    case 'flee': return tr('도망가는 중');
+    case 'meet': return tr('더듬이로 인사하는 중');
+    case 'investigate': return tr('살펴보는 중');
+    case 'drop': return tr('떨어지는 중');
+    case 'dying': return tr('기운이 없음');
   }
   return '';
 }
@@ -1444,41 +1446,41 @@ function openCard(p,view='info'){
   const r=p.rec; cardEl.innerHTML='';
   const head=document.createElement('div'); head.className='head';
   const left=document.createElement('div'); const nm=document.createElement('div'); nm.className='nm'; nm.textContent=p.name; const sub=document.createElement('div'); sub.className='sub';
-  if(p.dead) sub.textContent=`${daysWith(r)}일을 함께했어요.`;
-  else { const st=statusOf(p); const old=p.age01>0.7?' · 나이가 많아요':''; sub.textContent=`함께한 지 ${daysWith(r)}일째${st?' · '+st:''}${old}`; }
+  if(p.dead) sub.textContent=tr("{0}일을 함께했어요.", daysWith(r));
+  else { const st=statusOf(p); const old=p.age01>0.7?tr(' · 나이가 많아요'):''; sub.textContent=tr("함께한 지 {0}일째{1}{2}", daysWith(r), st?' · '+st:'', old); }
   left.append(nm,sub);
-  const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent='닫기'; x.addEventListener('click',e=>{ e.stopPropagation(); closeSheets(); S.ui(); });
+  const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent=tr('닫기'); x.addEventListener('click',e=>{ e.stopPropagation(); closeSheets(); S.ui(); });
   head.append(left,x); cardEl.appendChild(head);
   const row=document.createElement('div'); row.className='row';
   const btn=(t,f,cls='')=>{ const b=document.createElement('button'); b.type='button'; b.className='act'+(cls?' '+cls:''); b.textContent=t; b.addEventListener('click',e=>{ e.stopPropagation(); S.ui(); f(); }); row.appendChild(b); return b; };
   if(view==='rename'){
-    const inp=document.createElement('input'); inp.className='field'; inp.maxLength=NAME_MAX*2; inp.placeholder='비우면 자동 작명'; inp.value=r.name; inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off';
+    const inp=document.createElement('input'); inp.className='field'; inp.maxLength=NAME_MAX*2; inp.placeholder=tr('비우면 자동 작명'); inp.value=r.name; inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off';
     cardEl.appendChild(inp);
     const done=()=>{ r.name=cleanName(inp.value)||pickPetName(store.pets); save(); p.labelT=3; refreshHud(); openCard(p); };
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); done(); } });
-    btn('바꾸기',done,'main'); btn('취소',()=>openCard(p));
+    btn(tr('바꾸기'),done,'main'); btn(tr('취소'),()=>openCard(p));
     cardEl.appendChild(row); cardEl.classList.add('open'); cardEl.setAttribute('aria-hidden','false');
     setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} },60);
     return;
   }
-  if(p.dead){ btn('묻어 주기',()=>{ closeSheets(); bury(p); },'main'); }
+  if(p.dead){ btn(tr('묻어 주기'),()=>{ closeSheets(); bury(p); },'main'); }
   else {
-    btn('이름 바꾸기',()=>openCard(p,'rename'));
-    btn('꾸미기',()=>{ closeSheets(); startDeco(p); });
-    btn(cam.follow===p?'그만 보기':'따라 보기',()=>{ if(cam.follow===p) stopFollow(); else startFollow(p); closeSheets(); });
+    btn(tr('이름 바꾸기'),()=>openCard(p,'rename'));
+    btn(tr('꾸미기'),()=>{ closeSheets(); startDeco(p); });
+    btn(cam.follow===p?tr('그만 보기'):tr('따라 보기'),()=>{ if(cam.follow===p) stopFollow(); else startFollow(p); closeSheets(); });
   }
   cardEl.appendChild(row);
   cardEl.classList.add('open'); cardEl.setAttribute('aria-hidden','false');
 }
 function openChooser(ids){
   closeSheets(); card.pet=null; cardEl.innerHTML='';
-  const head=document.createElement('div'); head.className='head'; const h=document.createElement('h3'); h.textContent=`여기 ${ids.length}마리`; const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent='닫기'; x.addEventListener('click',e=>{ e.stopPropagation(); closeSheets(); });
+  const head=document.createElement('div'); head.className='head'; const h=document.createElement('h3'); h.textContent=tr("여기 {0}마리", ids.length); const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent=tr('닫기'); x.addEventListener('click',e=>{ e.stopPropagation(); closeSheets(); });
   head.append(h,x); cardEl.appendChild(head);
   const box=document.createElement('div'); box.className='names';
   for(const p of ids){ const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=p.name; b.addEventListener('click',e=>{ e.stopPropagation(); S.ui(); if(mode==='tweezer'){
       closeSheets();
       if(world.pets.includes(p)&&grabbable(p)) startGrab(p);
-      else toast('지금 집을 수 있는 바퀴가 없어요.');
+      else toast(tr('지금 집을 수 있는 바퀴가 없어요.'));
     } else if(mode==='pick'){ closeSheets(); if(!p.dead) startDeco(p); } else openCard(p); }); box.appendChild(b); }
   cardEl.appendChild(box); cardEl.classList.add('open'); cardEl.setAttribute('aria-hidden','false');
 }
@@ -1520,7 +1522,7 @@ function applyNow(react=true){ const p=deco.pet; if(!p) return; applyDeco(p.m,de
 function startDeco(p){
   if(!p||p.dead||!world.pets.includes(p)) return;
   if(p===arrivingPet) return;
-  if(p.act?.type==='dying'){ toast(`${p.name}${jo(p.name,'은/는')} 지금 기운이 없어요.`); return; }
+  if(p.act?.type==='dying'){ toast(tr("{0}{1} 지금 기운이 없어요.", p.name, jo(p.name,'은/는'))); return; }
   if(deco.pet===p) return;
   if(deco.pet) finishDeco();
   if(edit.inst) finishEdit(true);
@@ -1532,7 +1534,7 @@ function startDeco(p){
   Object.assign(p.m.w,{walk:0,groom:0,legGroom:0,eat:0,flail:0,swim:0,curl:0,crouch:1,tuck:0});
   p.m.spd=0; animateSalon(0);
   enterSalonView(); setMode('deco');
-  $('decoWho').textContent=`${p.name} 꾸미는 중`;
+  $('decoWho').textContent=tr("{0} 꾸미는 중", p.name);
   renderDeco(); S.ui();
   startDecoLine(p);
 }
@@ -1545,7 +1547,7 @@ function finishDeco(){
   clipToTank(p,true);
   // 놀라 내달리지 않고 살포시 내려앉아 새 단장을 더듬어 본다 (예전엔 떨어지자마자 뛰어서 모자가 바로 벗겨졌다)
   p.setAct({type:'drop',y0:0.9,calm:true}); p.tPos.set(p.x,0.9,p.z); p.snap=true; p.inspectT=12; p.labelT=3.5; p.hatGrace=40;
-  save(); toast(`${p.name}${jo(p.name,'이/가')} 새 단장을 했어요.`);
+  save(); toast(tr("{0}{1} 새 단장을 했어요.", p.name, jo(p.name,'이/가')));
 }
 /** 몸 좌표의 한 점이 어느 판인지: 앞가슴 등판(P) · 왼쪽 날개(L) · 오른쪽 날개(R) */
 function partAt(b){ const [x,y,z]=b; if(y<0.045) return null; if(z>0.44) return null; if(z>0.2) return 'P'; return x>=0?'L':'R'; }
@@ -1557,8 +1559,8 @@ function decoTap(x,y){
   const hit=ray.intersectObject(p.m.body,false)[0]; if(!hit){ return; }
   const b=worldHitToBody(p.m,hit);
   if(deco.tab==='polish'){ const part=partAt(b.p); if(!part) return; editDeco(()=>{ D.polish=D.polish||{}; D.polish[part]={c:deco.color,s:deco.style}; }); S.brush(); return; }
-  if(deco.tab==='sticker'){ const L=D.stickers||(D.stickers=[]); if(L.length>=DECO_LIMITS.stickers){ toast('스티커는 열네 장까지 붙일 수 있어요.'); return; } editDeco(()=>{ L.push({id:crypto.randomUUID(),k:deco.sticker,p:b.p.map(r4),n:b.n.map(r4),r:r4(rand(-0.45,0.45)),s:deco.big?0.34:0.24}); }); S.sticker(); return; }
-  if(deco.tab==='gem'){ const L=D.gems||(D.gems=[]); if(L.length>=DECO_LIMITS.gems){ toast('보석은 열여섯 개까지 붙일 수 있어요.'); return; } editDeco(()=>{ L.push({id:crypto.randomUUID(),k:deco.gem,p:b.p.map(r4),n:b.n.map(r4),r:r4(rand(TAU))}); }); S.gem(); return; }
+  if(deco.tab==='sticker'){ const L=D.stickers||(D.stickers=[]); if(L.length>=DECO_LIMITS.stickers){ toast(tr('스티커는 열네 장까지 붙일 수 있어요.')); return; } editDeco(()=>{ L.push({id:crypto.randomUUID(),k:deco.sticker,p:b.p.map(r4),n:b.n.map(r4),r:r4(rand(-0.45,0.45)),s:deco.big?0.34:0.24}); }); S.sticker(); return; }
+  if(deco.tab==='gem'){ const L=D.gems||(D.gems=[]); if(L.length>=DECO_LIMITS.gems){ toast(tr('보석은 열여섯 개까지 붙일 수 있어요.')); return; } editDeco(()=>{ L.push({id:crypto.randomUUID(),k:deco.gem,p:b.p.map(r4),n:b.n.map(r4),r:r4(rand(TAU))}); }); S.gem(); return; }
 }
 function renderDeco(){
   const p=deco.pet; if(!p) return; const D=decoOf(p);
@@ -1569,28 +1571,28 @@ function renderDeco(){
   const opts=(list,cur,on)=>{ const w=el('div','opt'); for(const [k,t] of list){ const b=el('button',k===cur?'on':'',t); b.type='button'; b.addEventListener('click',e=>{ e.stopPropagation(); on(k); S.ui(); }); w.appendChild(b); } return w; };
   if(deco.tab==='polish'){
     body.append(swatches(POLISH_COLORS,deco.color,c=>{ deco.color=c; renderDeco(); }));
-    body.append(opts([...POLISH_STYLES,['all','전체 바르기']],deco.style,k=>{ if(k==='all'){ editDeco(()=>{ D.polish=D.polish||{}; for(const part of ['L','R','P']) D.polish[part]={c:deco.color,s:deco.style}; }); S.brush(); return; } deco.style=k; renderDeco(); }));
-    body.append(el('p','hint','날개나 등판을 눌러 칠해 주세요.'));
+    body.append(opts([...POLISH_STYLES,['all',tr('전체 바르기')]],deco.style,k=>{ if(k==='all'){ editDeco(()=>{ D.polish=D.polish||{}; for(const part of ['L','R','P']) D.polish[part]={c:deco.color,s:deco.style}; }); S.brush(); return; } deco.style=k; renderDeco(); }));
+    body.append(el('p','hint',tr('날개나 등판을 눌러 칠해 주세요.')));
   } else if(deco.tab==='sticker'){
     const g=el('div','thumbs'); for(const [k,t] of STICKERS){ const b=el('button',k===deco.sticker?'on':''); b.type='button'; b.title=t; const im=new Image(); im.src=stickerIcon(k); im.alt=t; b.appendChild(im); b.addEventListener('click',e=>{ e.stopPropagation(); deco.sticker=k; renderDeco(); S.ui(); }); g.appendChild(b); }
-    body.append(g, opts([['s','작게'],['b','크게']],deco.big?'b':'s',k=>{ deco.big=k==='b'; renderDeco(); }), el('p','hint','몸을 눌러 붙여 주세요.'));
+    body.append(g, opts([['s',tr('작게')],['b',tr('크게')]],deco.big?'b':'s',k=>{ deco.big=k==='b'; renderDeco(); }), el('p','hint',tr('몸을 눌러 붙여 주세요.')));
   } else if(deco.tab==='gem'){
     const g=el('div','thumbs'); for(const [k,t] of GEMS){ const b=el('button',k===deco.gem?'on':''); b.type='button'; b.title=t; const im=new Image(); im.src=gemIcon(k); im.alt=t; b.appendChild(im); b.addEventListener('click',e=>{ e.stopPropagation(); deco.gem=k; renderDeco(); S.ui(); }); g.appendChild(b); }
-    body.append(g, el('p','hint','몸을 눌러 붙여 주세요.'));
+    body.append(g, el('p','hint',tr('몸을 눌러 붙여 주세요.')));
   } else if(deco.tab==='hat'){
-    body.append(el('div','lbl','털모자'), swatches(HAT_COLORS,D.hat&&D.hat.on!==false?D.hat.c:null,c=>{ editDeco(()=>{ D.hat={c,on:true}; removeFallenOf(p.id,'hat'); }); S.hat(); renderDeco(); }));
-    if(D.hat){ const o=el('div','opt'); const b=el('button','','모자 벗기기'); b.type='button'; b.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.hat; removeFallenOf(p.id,'hat'); }); S.pop(); renderDeco(); }); o.appendChild(b); body.append(o); }
-    body.append(el('div','lbl',''), el('div','lbl','더듬이 리본'), swatches(BOW_COLORS,D.abow&&D.abow.on!==false?D.abow.c:null,c=>{ editDeco(()=>{ D.abow={side:D.abow?.side||1,c,on:true}; removeFallenOf(p.id,'bow'); }); S.sticker(); renderDeco(); }));
-    if(D.abow){ const o=el('div','opt'); const b1=el('button','',D.abow.side===-1?'오른쪽 더듬이로':'왼쪽 더듬이로'); b1.type='button'; b1.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ D.abow.side=D.abow.side===-1?1:-1; }); renderDeco(); }); const b2=el('button','','리본 떼기'); b2.type='button'; b2.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.abow; removeFallenOf(p.id,'bow'); }); S.pop(); renderDeco(); }); o.append(b1,b2); body.append(o); }
+    body.append(el('div','lbl',tr('털모자')), swatches(HAT_COLORS,D.hat&&D.hat.on!==false?D.hat.c:null,c=>{ editDeco(()=>{ D.hat={c,on:true}; removeFallenOf(p.id,'hat'); }); S.hat(); renderDeco(); }));
+    if(D.hat){ const o=el('div','opt'); const b=el('button','',tr('모자 벗기기')); b.type='button'; b.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.hat; removeFallenOf(p.id,'hat'); }); S.pop(); renderDeco(); }); o.appendChild(b); body.append(o); }
+    body.append(el('div','lbl',''), el('div','lbl',tr('더듬이 리본')), swatches(BOW_COLORS,D.abow&&D.abow.on!==false?D.abow.c:null,c=>{ editDeco(()=>{ D.abow={side:D.abow?.side||1,c,on:true}; removeFallenOf(p.id,'bow'); }); S.sticker(); renderDeco(); }));
+    if(D.abow){ const o=el('div','opt'); const b1=el('button','',D.abow.side===-1?tr('오른쪽 더듬이로'):tr('왼쪽 더듬이로')); b1.type='button'; b1.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ D.abow.side=D.abow.side===-1?1:-1; }); renderDeco(); }); const b2=el('button','',tr('리본 떼기')); b2.type='button'; b2.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.abow; removeFallenOf(p.id,'bow'); }); S.pop(); renderDeco(); }); o.append(b1,b2); body.append(o); }
   } else if(deco.tab==='text'){
-    const line=el('div','line'); const inp=el('input','field'); inp.maxLength=12; inp.placeholder='등에 쓸 글씨'; inp.value=D.text?.t||p.name; inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off';
-    const go=el('button','','쓰기'); go.type='button';
+    const line=el('div','line'); const inp=el('input','field'); inp.maxLength=12; inp.placeholder=tr('등에 쓸 글씨'); inp.value=D.text?.t||p.name; inp.setAttribute('enterkeyhint','done'); inp.autocomplete='off';
+    const go=el('button','',tr('쓰기')); go.type='button';
     const write=()=>{ const t=Array.from(inp.value.trim()).slice(0,6).join(''); if(!t){ if(D.text){ editDeco(()=>{ delete D.text; }); } return; } editDeco(()=>{ D.text={t,c:deco.textColor}; }); S.brush(); try{ inp.blur(); }catch(e){} };
     go.addEventListener('click',e=>{ e.stopPropagation(); write(); }); inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); write(); } });
     line.append(inp,go); body.append(line);
     const sw=swatches(TEXT_COLORS,deco.textColor,c=>{ deco.textColor=c; if(D.text){ editDeco(()=>{ D.text.c=c; }); } renderDeco(); }); sw.style.marginTop='10px'; body.append(sw);
-    if(D.text){ const o=el('div','opt'); const b=el('button','','글씨 지우기'); b.type='button'; b.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.text; }); renderDeco(); }); o.appendChild(b); body.append(o); }
-    else body.append(el('p','hint','여섯 글자까지 등에 써 줄 수 있어요.'));
+    if(D.text){ const o=el('div','opt'); const b=el('button','',tr('글씨 지우기')); b.type='button'; b.addEventListener('click',e=>{ e.stopPropagation(); editDeco(()=>{ delete D.text; }); renderDeco(); }); o.appendChild(b); body.append(o); }
+    else body.append(el('p','hint',tr('여섯 글자까지 등에 써 줄 수 있어요.')));
   }
 }
 $('decoTabs').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; e.stopPropagation(); deco.tab=b.dataset.t; renderDeco(); S.ui(); });
@@ -1599,7 +1601,7 @@ $('deco').querySelector('[data-a="undo"]').addEventListener('click',e=>{
   const p=deco.pet;
   if(!p) return;
   const inverse=deco.undo.pop();
-  if(!inverse){ toast('되돌릴 게 없어요.'); return; }
+  if(!inverse){ toast(tr('되돌릴 게 없어요.')); return; }
   const restored=applyChanges(salonSnapshot(p),inverse);
   p.rec.deco=restored.pets[0].deco;
   if(inverse.fallen) syncFallen([...store.fallen.filter(f=>f.petId!==p.id),...restored.fallen]);
@@ -1617,9 +1619,9 @@ function updateDecoLine(dt){
     L.wait-=dt; if(L.wait>0) return;
     const [text]=world.bagPick('decoStart');
     if(!text){ stopDecoLine(); return; }
-    L.text=text; L.phase='talk'; L.t=0;
+    L.text=tr(text); L.phase='talk'; L.t=0;
     world.rememberLine(text);
-    L.voice=bubbleVoice(text,L.p,0.13,()=>L.t);
+    L.voice=bubbleVoice(L.text,L.p,0.13,()=>L.t);
     return;
   }
   L.t+=dt;
@@ -1707,18 +1709,18 @@ async function takePhoto(){
   g.drawImage(shot,-fw/2+pad,-fh/2+pad,pw,ph);
   const ig=g.createLinearGradient(0,-fh/2+pad,0,-fh/2+pad+ph); ig.addColorStop(0,'rgba(255,240,210,.10)'); ig.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=ig; g.fillRect(-fw/2+pad,-fh/2+pad,pw,ph);
   const L=alive(); const first=L[0];
-  const title=first?(L.length>1?`${first.name}${jo(first.name,'과/와')} 친구들`:first.name):'우리 테라리움';
+  const title=first?(L.length>1?tr("{0}{1} 친구들", first.name, jo(first.name,'과/와')):first.name):tr('우리 테라리움');
   const d=new Date(); const date=`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`;
   g.fillStyle='#4a3320'; g.textAlign='left'; g.textBaseline='alphabetic';
   let fs=74; g.font=`700 ${fs}px Gaegu, "Noto Sans KR", sans-serif`; while(g.measureText(title).width>ps-150&&fs>40){ fs-=4; g.font=`700 ${fs}px Gaegu, "Noto Sans KR", sans-serif`; }
   g.fillText(title,-fw/2+pad+6,fh/2-92);
-  g.font='700 36px Gaegu, "Noto Sans KR", sans-serif'; g.fillStyle='#8a6a4a'; g.fillText(`${date}  바퀴 ${L.length}마리`,-fw/2+pad+8,fh/2-40);
+  g.font='700 36px Gaegu, "Noto Sans KR", sans-serif'; g.fillStyle='#8a6a4a'; g.fillText(tr("{0}  바퀴 {1}마리", date, L.length),-fw/2+pad+8,fh/2-40);
   g.restore();
   // 마스킹테이프
   g.save(); g.translate(W/2+10,H/2-24-fh/2+6); g.rotate(0.05); g.fillStyle='rgba(255,186,206,.78)'; g.fillRect(-120,-26,240,52); g.fillStyle='rgba(255,255,255,.35)'; for(let x=-120;x<120;x+=22) g.fillRect(x,-26,10,52); g.restore();
   // 하트 스티커
   g.save(); g.translate(W/2+fw/2-70,H/2-24+fh/2-160); g.rotate(0.22); g.drawImage(stickerCanvas('heart'),-85,-85,170,170); g.restore();
-  g.font='700 34px Gaegu, "Noto Sans KR", sans-serif'; g.fillStyle='rgba(138,106,74,.75)'; g.textAlign='center'; g.fillText('바퀴벌레와 친해지기',W/2,H-36);
+  g.font='700 34px Gaegu, "Noto Sans KR", sans-serif'; g.fillStyle='rgba(138,106,74,.75)'; g.textAlign='center'; g.fillText(tr('바퀴벌레와 친해지기'),W/2,H-36);
   const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.92));
   if(request!==photoRequest||!awake) return;
   if(photoUrl) URL.revokeObjectURL(photoUrl);
@@ -1728,10 +1730,10 @@ async function takePhoto(){
 }
 async function savePhoto(){
   if(!photoBlob) return;
-  const name=`테라리움-${new Date().toISOString().slice(0,10)}.jpg`;
+  const name=tr("테라리움-{0}.jpg", new Date().toISOString().slice(0,10));
   try{ const f=new File([photoBlob],name,{type:'image/jpeg'}); if(navigator.canShare?.({files:[f]})){ await navigator.share({files:[f]}); return; } }catch(e){ if(e?.name==='AbortError') return; }
   const a=document.createElement('a'); a.href=photoUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  toast('사진을 저장했어요.');
+  toast(tr('사진을 저장했어요.'));
 }
 $('photo').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; e.stopPropagation(); S.ui(); if(b.dataset.a==='photoSave') savePhoto(); else closePhoto(); });
 
@@ -1789,7 +1791,7 @@ canvas.addEventListener('pointercancel',e=>endPtr(e,true));
 canvas.addEventListener('wheel',e=>{ e.preventDefault(); wakeUi(); zoomBy(Math.exp(clamp(e.deltaY,-120,120)*0.0016)); },{passive:false});
 window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(e.target?.tagName==='INPUT'){ e.target.blur(); return; } if($('photo').classList.contains('show')) closePhoto(); else if(anySheet()) closeSheets(); else if(mode==='edit') finishEdit(true); else if(mode==='pick'||mode==='tweezer'){ if(!grab) setMode('watch'); } else if(mode==='deco') finishDeco(); else if(EMBED) try{ parent.postMessage({type:'bamung-close'},location.origin); }catch(err){} } });
 
-function startPick(){ closeSheets(); const L=alive(); if(!L.length){ toast(world.pets.length?'꾸밀 수 있는 바퀴가 없어요.':'아직 꾸밀 바퀴가 없어요.'); return; } if(L.length===1){ startDeco(L[0]); return; } setMode('pick'); toast('꾸밀 바퀴를 눌러 주세요.'); S.ui(); }
+function startPick(){ closeSheets(); const L=alive(); if(!L.length){ toast(world.pets.length?tr('꾸밀 수 있는 바퀴가 없어요.'):tr('아직 꾸밀 바퀴가 없어요.')); return; } if(L.length===1){ startDeco(L[0]); return; } setMode('pick'); toast(tr('꾸밀 바퀴를 눌러 주세요.')); S.ui(); }
 function tap(x,y,mouse){
   if(grab) return;           // 집어 올리는 중
   if(mode==='deco'){ decoTap(x,y); return; }
@@ -1805,7 +1807,7 @@ function tap(x,y,mouse){
     p.labelT=4.5; p.lookT=1.8; camera.getWorldPosition(_v); _v.sub(p.pos).normalize(); _v.applyQuaternion(p.m.g.quaternion.clone().invert()); p.lookDir.copy(_v).setY(Math.max(0.35,_v.y)).normalize(); S.pip();
     return;
   }
-  const gv=pickGrave(x,y); if(gv){ const i=store.graves.indexOf(gv); const pot=graveRoot.children.find(c=>c.userData.grave===gv); flash('g'+i,`${gv.name} · ${gv.days}일`,(pot?pot.position.clone():new THREE.Vector3()).add(new THREE.Vector3(0,0.13,0)),3,'soft'); S.ui(); return; }
+  const gv=pickGrave(x,y); if(gv){ const i=store.graves.indexOf(gv); const pot=graveRoot.children.find(c=>c.userData.grave===gv); flash('g'+i,tr("{0} · {1}일", gv.name, gv.days),(pot?pot.position.clone():new THREE.Vector3()).add(new THREE.Vector3(0,0.13,0)),3,'soft'); S.ui(); return; }
   ray.setFromCamera(ndc(x,y),camera); if(ray.intersectObject(salon,true).length){ startPick(); return; }
   const pr=pickProp(x,y);
   if(pr){
@@ -1831,7 +1833,7 @@ canvas.addEventListener('pointerleave',()=>{ twMouse=null; document.body.classLi
 $('editBar').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!edit.inst) return; e.stopPropagation(); wakeUi();
   const a=b.dataset.a, inst=edit.inst;
   if(a==='rotate'){ setPropPos(inst,inst.x,inst.z,inst.rot+PI/4); S.ui(); }
-  else if(a==='remove'){ const name=inst.def.label; inst.editing=false; if(edit.outline){ fxRoot.remove(edit.outline); edit.outline.geometry.dispose(); edit.outline=null; } edit.inst=null; removeProp(inst); setMode('watch'); S.remove(); saveSoon(); toast(`${name}${jo(name,'을/를')} 치웠어요.`); }
+  else if(a==='remove'){ const name=inst.def.label; inst.editing=false; if(edit.outline){ fxRoot.remove(edit.outline); edit.outline.geometry.dispose(); edit.outline=null; } edit.inst=null; removeProp(inst); setMode('watch'); S.remove(); saveSoon(); toast(tr("{0}{1} 치웠어요.", name, jo(name,'을/를'))); }
   else if(a==='done'){ finishEdit(); }
 });
 
@@ -1934,7 +1936,7 @@ function wake(){
   resize(true); if(!camAway()) goHome(true);
   checkAges(); refreshHud(); SFX.resume(); holdScreen();
   if(!raf) raf=requestAnimationFrame(frame);
-  if(toldGone&&toldGone.length){ const L=toldGone; toldGone=null; const nm=L[0].name; setTimeout(()=>toast(L.length>1?`${nm} 외 ${L.length-1}마리가 천수를 누렸어요.`:`${nm}${jo(nm,'이/가')} 천수를 누렸어요.`,3.4),700); for(const r of L) r.toldDead=1; save(); }
+  if(toldGone&&toldGone.length){ const L=toldGone; toldGone=null; const nm=L[0].name; setTimeout(()=>toast(L.length>1?tr("{0} 외 {1}마리가 천수를 누렸어요.", nm, L.length-1):tr("{0}{1} 천수를 누렸어요.", nm, jo(nm,'이/가')),3.4),700); for(const r of L) r.toldDead=1; save(); }
   return api;
 }
 function sleep(){
@@ -1991,12 +1993,12 @@ try{
   rebuildGraves();
   resize(); goHome(true); refreshHud();
   document.fonts?.load?.('700 60px Gaegu').then(()=>{ for(const p of world.pets) if(p.rec.deco?.text){ applyDeco(p.m,p.rec.deco); clipToTank(p,!p.away); } }).catch(()=>{});
-  document.fonts?.load?.('700 16px Gaegu',ALL_LINES.join('')).catch(()=>{});   // 말풍선 글자 묶음을 미리 받아 둔다
+  document.fonts?.load?.('700 16px Gaegu',ALL_LINES.map(line=>tr(line)).join('')).catch(()=>{});   // 말풍선 글자 묶음을 미리 받아 둔다
   try{ renderer.compile(scene,camera); }catch(e){}
   draw(0.016);
   if(EMBED){ parent.postMessage({type:'bamung-ready',...countInfo()},location.origin); }
   else wake();
-}catch(e){ console.error(e); showError('테라리움을 여는 중에 문제가 생겼어요. 새로고침해 주세요.'); }
+}catch(e){ console.error(e); showError(tr('테라리움을 여는 중에 문제가 생겼어요. 새로고침해 주세요.')); }
 </script>
 </body>
 </html>

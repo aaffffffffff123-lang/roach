@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // The cup can admit a resident before the 3D scene has finished loading.
 export const TANK_KEY='roach_pets_v2', CAP=30;
 const journal=TANK_KEY+'/pending/';
@@ -5,11 +6,11 @@ const journal=TANK_KEY+'/pending/';
 const decoJournal=TANK_KEY+'/deco-pending/';
 const entryOrder=key=>key.slice(key.lastIndexOf('/')+1);
 const names=[
-  '콩이','깨알이','쫑긋이','꼬물이','토리','알밤이','땅콩이','보리',
-  '단추','밤톨','도토리','마루','솜이','두부','모찌','호두',
-  '후추','참깨','팥알이','좁쌀이','먼지','뭉치','오디','자두',
-  '꼬미','송이','방울이','몽실이','구름이','달콩이','쪼리','포동이',
-  '소보로','고물이','까망이','밤비','반디','쑥이','찹쌀이','조약돌',
+  tr('콩이'),tr('깨알이'),tr('쫑긋이'),tr('꼬물이'),tr('토리'),tr('알밤이'),tr('땅콩이'),tr('보리'),
+  tr('단추'),tr('밤톨'),tr('도토리'),tr('마루'),tr('솜이'),tr('두부'),tr('모찌'),tr('호두'),
+  tr('후추'),tr('참깨'),tr('팥알이'),tr('좁쌀이'),tr('먼지'),tr('뭉치'),tr('오디'),tr('자두'),
+  tr('꼬미'),tr('송이'),tr('방울이'),tr('몽실이'),tr('구름이'),tr('달콩이'),tr('쪼리'),tr('포동이'),
+  tr('소보로'),tr('고물이'),tr('까망이'),tr('밤비'),tr('반디'),tr('쑥이'),tr('찹쌀이'),tr('조약돌'),
 ];
 export function pickPetName(pets){
   const used=new Set(pets.map(p=>p.name)), free=names.filter(n=>!used.has(n));

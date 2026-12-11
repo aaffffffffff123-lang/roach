@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // bamung-roach.js — 어항 속 바퀴벌레의 생김새·몸짓·꾸미기
 // 모델은 1라운드(game.html)의 이질바퀴를 그대로 옮겨 왔다. 같은 놈이어야 하므로 모양·색은 손대지 않고,
 // 어항에서 가까이 볼 때를 위해 머리·눈 구의 면 수만 늘렸다.
@@ -404,7 +405,7 @@ function overlayGeo(part,french){
 
 // ───────── 매니큐어 ─────────
 export const POLISH_COLORS=['#e8344e','#ff7aa8','#ffb3c9','#c86bff','#6a7dff','#38b6ff','#2fcfa8','#9be05a','#ffd23f','#ff8a3d','#ffffff','#1d1d24'];
-export const POLISH_STYLES=[['solid','단색'],['grad','그라데이션'],['french','프렌치'],['glitter','글리터']];
+export const POLISH_STYLES=[['solid',tr('단색')],['grad',tr('그라데이션')],['french',tr('프렌치')],['glitter',tr('글리터')]];
 let _glitterTex=null;
 function glitterTex(){
   if(_glitterTex) return _glitterTex;
@@ -437,7 +438,7 @@ function polishMesh(part,p){
 }
 
 // ───────── 스티커 (문구점 스티커: 흰 테두리로 따낸 만화 그림) ─────────
-export const STICKERS=[['heart','하트'],['star','별'],['flower','꽃'],['ribbon','리본'],['strawberry','딸기'],['cherry','체리'],['clover','클로버'],['rainbow','무지개'],['bear','곰'],['cat','고양이'],['moon','달'],['sparkle','반짝']];
+export const STICKERS=[['heart',tr('하트')],['star',tr('별')],['flower',tr('꽃')],['ribbon',tr('리본')],['strawberry',tr('딸기')],['cherry',tr('체리')],['clover',tr('클로버')],['rainbow',tr('무지개')],['bear',tr('곰')],['cat',tr('고양이')],['moon',tr('달')],['sparkle',tr('반짝')]];
 const _stickerTex=new Map();
 function stickerPath(k){
   const P=new Path2D();
@@ -536,7 +537,7 @@ function textTex(text,color){
 }
 
 // ───────── 보석·진주·리본 ─────────
-export const GEMS=[['crystal','큐빅'],['pink','분홍 큐빅'],['mint','민트 큐빅'],['pearl','진주'],['gold','금 장식'],['bow','리본']];
+export const GEMS=[['crystal',tr('큐빅')],['pink',tr('분홍 큐빅')],['mint',tr('민트 큐빅')],['pearl',tr('진주')],['gold',tr('금 장식')],['bow',tr('리본')]];
 const _gemGeo={};
 function gemGeo(k){
   if(_gemGeo[k]) return _gemGeo[k];

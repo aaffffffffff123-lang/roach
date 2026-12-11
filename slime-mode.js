@@ -1,3 +1,4 @@
+import { tr, language } from './i18n.js';
 // slime-mode.js — 1라운드 「슬라임」 아이템과 바뿌볼 화면 연결 (index.html에서 불러 쓴다)
 // 족집게와 같은 방식: 게임 창의 three.js로 공을 만들어 게임 장면에 넣고, 입력은 게임 Input 앞에서 가로챈다.
 import {BappuBall,extractRoachGeos,bakeRoachPose,ROACH_COUNT,FLOOR} from './bappu-ball.js';
@@ -47,11 +48,12 @@ function titleSvg(){
   const big=glyphRun('바뿌볼',66,0,78,['#ff7fa8','#4fd1b5','#ffcf3d'],[-9,6,-5],9);
   const small=glyphRun('완성~',46,big.width+14,76,['#8ab8ff'],[3,-3,5],7);
   const W=Math.ceil(big.width+14+small.width)+8;
-  return `<svg class="ttl" viewBox="-14 0 ${W+28} 104" aria-label="바뿌볼 완성"><defs><filter id="slimeTtlSh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="#c99a62" flood-opacity=".6"/></filter></defs>`
+  return `<svg class="ttl" viewBox="-14 0 ${W+28} 104" aria-label="${tr('바뿌볼 완성')}"><defs><filter id="slimeTtlSh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="#c99a62" flood-opacity=".6"/></filter></defs>`
     +sparkle(-4,30,9,'#ffcf3d',0)+sparkle(W+8,18,7,'#ff7fa8',1)+sparkle(W-16,94,6,'#4fd1b5',2)+sparkle(big.width*0.55,8,5,'#8ab8ff',3)
     +`<g filter="url(#slimeTtlSh)">${big.svg}${small.svg}</g></svg>`;
 }
 function buttonSvg(label){
+  if(language !== 'ko') return '<span class="playLabel">'+label+'</span>';
   const run=glyphRun(label,30,0,26,['#fff'],null,0,'none',false);
   return `<svg viewBox="-2 -2 ${Math.ceil(run.width)+4} 36" aria-hidden="true"><defs><filter id="slimeBtnSh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="0" flood-color="#b06a10" flood-opacity=".55"/></filter></defs><g filter="url(#slimeBtnSh)">${run.svg}</g></svg>`;
 }
@@ -96,25 +98,27 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
 @keyframes slimeTwinkle{0%,100%{transform:scale(.6);opacity:.5}50%{transform:scale(1.15);opacity:1}}
 #slimePlay{display:grid;place-items:center;width:100%;height:56px;margin-top:6px;padding:0;border:0;border-radius:999px;background:#f7a93b;box-shadow:0 4px 0 #cf7f16;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #slimePlay svg{display:block;height:30px;width:auto;overflow:visible}
+#slimePlay .playLabel{font:800 22px/1.2 system-ui,sans-serif;color:#fff}
+#slimeDone .translation{display:block;text-align:center;color:#68401f;font:800 20px/1.3 system-ui,sans-serif}
 #slimePlay:active{transform:translateY(4px);box-shadow:0 0 0 #cf7f16}
 `;
   document.head.appendChild(style);
   const layer=document.createElement('div'); layer.id='slimeLayer'; layer.setAttribute('aria-hidden','true');
-  layer.innerHTML=`<iframe id="slimeFrame" title="바뿌볼" allow="autoplay"></iframe><button id="slimeBack" type="button" aria-label="게임으로 돌아가기">돌아가기</button><button id="slimeDiscard" type="button">버리기</button>`;
+  layer.innerHTML=`<iframe id="slimeFrame" title="${tr('바뿌볼')}" allow="autoplay"></iframe><button id="slimeBack" type="button" aria-label="${tr('게임으로 돌아가기')}">${tr('돌아가기')}</button><button id="slimeDiscard" type="button">${tr('버리기')}</button>`;
   document.body.appendChild(layer);
   const frame=layer.querySelector('#slimeFrame'), back=layer.querySelector('#slimeBack'), discardBtn=layer.querySelector('#slimeDiscard');
   const card=document.createElement('div'); card.id='slimeDone'; card.setAttribute('aria-hidden','true');
-  card.innerHTML=`<div class="card">${titleSvg()}<button type="button" id="slimePlay" aria-label="가지고 놀기">${buttonSvg('가지고 놀기')}</button></div>`;
+  card.innerHTML=`<div class="card">${titleSvg()}${language==='ko'?'':'<span class="translation">'+tr('바뿌볼 완성')+'</span>'}<button type="button" id="slimePlay" aria-label="${tr('가지고 놀기')}">${buttonSvg(tr('가지고 놀기'))}</button></div>`;
   document.body.appendChild(card);
   const playBtn=card.querySelector('#slimePlay');
   back.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); closeLab(); });
   playBtn.addEventListener('click',e=>{ e.preventDefault(); hideCard(); openLab(); });
   // 버리기: 한 번 누르면 빨갛게 바뀌며 확인을 기다리고, 한 번 더 누르면 던져 버린 뒤 새 슬라임으로 돌아간다
   let discardArmed=false, discardTimer=0, discarding=false;
-  const disarm=()=>{ discardArmed=false; clearTimeout(discardTimer); discardBtn.textContent='버리기'; discardBtn.classList.remove('arm'); };
+  const disarm=()=>{ discardArmed=false; clearTimeout(discardTimer); discardBtn.textContent=tr('버리기'); discardBtn.classList.remove('arm'); };
   discardBtn.addEventListener('pointerdown',e=>{
     e.preventDefault(); e.stopPropagation(); if(discarding||!labOpen)return;
-    if(!discardArmed){ discardArmed=true; discardBtn.textContent='정말 버리기'; discardBtn.classList.add('arm'); discardTimer=setTimeout(disarm,4000); return; }
+    if(!discardArmed){ discardArmed=true; discardBtn.textContent=tr('정말 버리기'); discardBtn.classList.add('arm'); discardTimer=setTimeout(disarm,4000); return; }
     disarm(); discarding=true; layer.classList.add('busy');
     const L=labApi(); if(L?.toss) L.toss(); else finishDiscard();
   });
@@ -133,7 +137,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
     labPendingOpen=false; labEntered=false; roachPayload=null; count=0; complete=false; hand=null; caps.length=0;
     if(ball){ ball.reset(); ball.lift=1; ball.group.visible=false; }
     updateSlot();
-    if(env){ const {G}=env; G.sleep=false; G.paused=pausedBefore; G.input.reset?.(); G.r1.touch?.(); if(G.state==='r1'){ G.r1.selectItem('slime'); G.ui.hint?.('새 슬라임을 꺼냈습니다.',1.5,0,true); } }
+    if(env){ const {G}=env; G.sleep=false; G.paused=pausedBefore; G.input.reset?.(); G.r1.touch?.(); if(G.state==='r1'){ G.r1.selectItem('slime'); G.ui.hint?.(tr('새 슬라임을 꺼냈습니다.'),1.5,0,true); } }
   }
 
   const labApi=()=>{ try{return frame.contentWindow?.SlimeLab||null;}catch(err){return null;} };
@@ -199,7 +203,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
       doc.head.appendChild(st);
     }
     const slot=doc.createElement('div'); slot.id='slime-slot'; slot.className='slot';
-    slot.innerHTML=`<span class="nm">슬라임</span><small class="ct">0/${ROACH_COUNT}</small>`;
+    slot.innerHTML=`<span class="nm">${tr('슬라임')}</span><small class="ct">0/${ROACH_COUNT}</small>`;
     slot.addEventListener('pointerdown',e=>{ e.stopPropagation(); e.preventDefault(); env.GSFX?.ensure?.(); select(); });
     const col=doc.getElementById('wcol'), after=doc.getElementById('tweezer-slot')||G.ui.slotEls.hand;
     col.insertBefore(slot,after?.nextSibling||col.firstChild);
@@ -208,7 +212,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
   }
   function updateSlot(){
     const slot=env?.G?.ui?.slotEls?.slime; if(!slot)return;
-    slot.querySelector('.nm').textContent=complete?'바뿌볼':'슬라임';
+    slot.querySelector('.nm').textContent=complete?tr('바뿌볼'):tr('슬라임');
     const ct=slot.querySelector('.ct'); ct.textContent=`${count}/${ROACH_COUNT}`; ct.style.display=complete?'none':'';
     slot.classList.toggle('complete',complete);
   }
@@ -217,7 +221,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
     if(complete){ if(hand)return; openLab(); return; }
     G.r1.cancel?.(); G.r1.selectItem('slime');
     ensureBall(); preloadLab();
-    if(!hintShown){ hintShown=true; G.ui.hint?.('살아 있는 바퀴벌레 위에 눌러 붙이거나, 누른 채 끌어서 굴립니다.',2.4,0,true); }
+    if(!hintShown){ hintShown=true; G.ui.hint?.(tr('살아 있는 바퀴벌레 위에 눌러 붙이거나, 누른 채 끌어서 굴립니다.'),2.4,0,true); }
   }
 
   // ───────── 공 만들기 (게임 바퀴 모델을 그대로 가져온다) ─────────

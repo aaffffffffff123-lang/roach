@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // tally.js — 바뿌볼·해부 누적 수 (브라우저에 저장해서 판이 바뀌어도 쌓인다)
 // 1라운드에서는 「34마리」 밑에 「바뿌볼 8개」 「해부 3마리」를 작게 함께 적는다.
 // 마리 수(게임 규칙에 쓰이는 1라운드 처치 수)와는 따로 센다.
@@ -19,7 +20,7 @@ export function installTallyHud(gameWindow){
     const nb=Tally.get('bappu'), nd=Tally.get('dissect'), kills=doc.getElementById('kills');
     const on=!!kills&&kills.classList.contains('show')&&(nb>0||nd>0), key=nb+'|'+nd+'|'+on;
     if(key===last)return; last=key;
-    b.textContent=nb?`바뿌볼 ${nb}개`:''; d.textContent=nd?`해부 ${nd}마리`:''; el.classList.toggle('show',on);
+    b.textContent=nb?tr("바뿌볼 {0}개", nb):''; d.textContent=nd?tr("해부 {0}마리", nd):''; el.classList.toggle('show',on);
   };
   sync(); gameWindow.setInterval(sync,400);
 }
