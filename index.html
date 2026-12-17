@@ -279,7 +279,7 @@ const showError=text=>{
 
 function forwardedGameUrl(){
   const q=new URLSearchParams(location.search);
-  q.delete('lab'); q.set('v','tank2');
+  q.delete('lab'); q.set('v','pan3');
   const query=q.toString();
   return `game.html${query?`?${query}`:''}${location.hash||''}`;
 }

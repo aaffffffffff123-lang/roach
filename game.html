@@ -284,6 +284,8 @@ class AudioFX{
     this._stock=[[],[],[]]; // 잡음, 떨리는 잡음, 발진기. 아직 재생을 시작하지 않은 회로만 보관
     this._target=[88,5,50];
     this._scheduled=false;
+    this._panQueue=[];
+    this._panTimer=null;
   }
   makeVoice(kind){
     const c=this.ctx, g=c.createGain(), p=c.createStereoPanner();
@@ -300,28 +302,32 @@ class AudioFX{
   }
   // 먹이로 모으는 동안 미리 준비한다. 소리를 미리 정하지 않고 실제 타격의 위치·콤보·시각을 쓴다.
   warmVoices(crowd=false){
-    if(crowd){ this._target[0]=264;this._target[2]=96; }
+    // 프라이팬 한 마리당 최대 잡음 11개, 발진기 4개. 연타 여유를 포함해 30마리분.
+    if(crowd){ this._target[0]=330;this._target[2]=120; }
     if(this._scheduled||!this.ctx||this._noWarm||document.hidden)return;
     this._scheduled=true;
     const fill=deadline=>{
       this._scheduled=false;
-      if(document.hidden||this.ctx.state==='closed')return;
-      const start=performance.now();
-      try{
-        do{
-          let kind=-1, need=0;
-          for(let i=0;i<3;i++){
-            const fraction=1-this._stock[i].length/this._target[i];
-            if(fraction>need){need=fraction;kind=i;}
-          }
-          if(kind<0)return;
-          this._stock[kind].push(this.makeVoice(kind));
-        }while(performance.now()-start<1.2&&(!deadline||deadline.didTimeout||deadline.timeRemaining()>1));
-        this.warmVoices();
-      }catch{this._noWarm=true;}
+      if(this.fillVoices(1.2,deadline))this.warmVoices();
     };
     if(window.requestIdleCallback)requestIdleCallback(fill,{timeout:90});
     else setTimeout(fill,24);
+  }
+  fillVoices(budget,deadline){
+    if(!this.ctx||this._noWarm||document.hidden||this.ctx.state==='closed')return false;
+    const start=performance.now();
+    try{
+      do{
+        let kind=-1, need=0;
+        for(let i=0;i<3;i++){
+          const fraction=1-this._stock[i].length/this._target[i];
+          if(fraction>need){need=fraction;kind=i;}
+        }
+        if(kind<0)return false;
+        this._stock[kind].push(this.makeVoice(kind));
+      }while(performance.now()-start<budget&&(!deadline||deadline.didTimeout||deadline.timeRemaining()>1));
+      return true;
+    }catch{this._noWarm=true;return false;}
   }
   takeVoice(kind){
     if(!this._scheduled)this.warmVoices();
@@ -344,10 +350,10 @@ class AudioFX{
   }
   get t(){return this.ctx?this.ctx.currentTime:0;}
   env(g,t,att,dur,peak){ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002),t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+att+dur); }
-  noise({t=0,dur=0.1,gain=0.5,att=0.002,type='bandpass',freq=2000,q=1,freqEnd=null,rate=1,pan=0,trem=0}={}){
-    if(!this.ctx) return; const c=this.ctx, t0=c.currentTime+t;
+  noise({t=0,dur=0.1,gain=0.5,att=0.002,type='bandpass',freq=2000,q=1,freqEnd=null,rate=1,pan=0,trem=0}={},base,offset){
+    if(!this.ctx) return; const t0=(base??this.ctx.currentTime)+t;
     const {s,f,g,p,tg}=this.takeVoice(trem>0?1:0); s.playbackRate.value=rate;
-    s.start(t0,Math.random()*1.5);
+    s.start(t0,offset??Math.random()*1.5);
     f.type=type; f.frequency.setValueAtTime(freq,t0); f.Q.value=q;
     if(freqEnd) f.frequency.exponentialRampToValueAtTime(Math.max(20,freqEnd),t0+att+dur);
     this.env(g,t0,att,dur,gain);
@@ -356,8 +362,8 @@ class AudioFX{
     p.connect(this.master);
     s.stop(t0+att+dur+0.05);
   }
-  tone({t=0,dur=0.1,gain=0.3,att=0.002,freq=200,freqEnd=null,type='sine',pan=0}={}){
-    if(!this.ctx) return; const c=this.ctx, t0=c.currentTime+t;
+  tone({t=0,dur=0.1,gain=0.3,att=0.002,freq=200,freqEnd=null,type='sine',pan=0}={},base){
+    if(!this.ctx) return; const t0=(base??this.ctx.currentTime)+t;
     const {o,g,p}=this.takeVoice(2); o.type=type; o.frequency.setValueAtTime(freq,t0);
     if(freqEnd) o.frequency.exponentialRampToValueAtTime(Math.max(20,freqEnd),t0+att+dur);
     this.env(g,t0,att,dur,gain);
@@ -368,6 +374,40 @@ class AudioFX{
   stopLoop(name){ const L=this.loops[name]; if(!L) return; const c=this.ctx; L.g.gain.cancelScheduledValues(c.currentTime); L.g.gain.setValueAtTime(L.g.gain.value||0.5,c.currentTime); L.g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.12); setTimeout(()=>{L.nodes.forEach(n=>{try{n.stop();}catch(e){}});},200); delete this.loops[name]; }
   setLoopGain(name,v){ const L=this.loops[name]; if(!L) return; L.g.gain.setTargetAtTime(Math.max(0.0001,v),this.ctx.currentTime,0.05); }
 
+  // 난수와 위치·세기·시각은 타격 시 확정한다. 늦게 들릴 부분의 회로 연결만 나눈다.
+  planPan(delay){
+    const base=this.ctx.currentTime, due=base+delay, notes=[], q=this._panQueue;
+    let i=q.length;
+    while(i>0&&q[i-1].due>due)i--;
+    q.splice(i,0,{base,due,delay,notes});
+    if(this._panTimer===null)this._panTimer=setTimeout(()=>this.flushPan(),0);
+    return {
+      tone:params=>notes.push({params}),
+      noise:params=>notes.push({params,offset:Math.random()*1.5})
+    };
+  }
+  preparePan(windup){
+    // 연타 중에는 직전 타격의 예약을 먼저 처리한다. 타이머가 밀리면 화면을 그리기 전에도 확인한다.
+    const next=this._panQueue[0];
+    if(next&&(windup||next.due-this.t<0.12))this.flushPan();
+    else if(windup)this.fillVoices(0.7);
+  }
+  flushPan(all=false){
+    clearTimeout(this._panTimer);
+    this._panTimer=null;
+    const q=this._panQueue, end=performance.now()+1;
+    while(q.length){
+      // 재생까지 90ms도 남지 않았다면 이번에 예약한다. 실제 재생 시각은 오디오 시계 기준이다.
+      const now=this.ctx.currentTime;
+      if(!all&&q[0].due>now+0.09&&performance.now()>=end)break;
+      const b=q.shift(), base=Math.max(b.base,now-b.delay);
+      for(const note of b.notes){
+        if(note.offset===undefined)this.tone(note.params,base);
+        else this.noise(note.params,base,note.offset);
+      }
+    }
+    if(q.length)this._panTimer=setTimeout(()=>this.flushPan(),6);
+  }
   // ── 바퀴가 눌려 죽는 소리. 1라운드와 2라운드가 같은 소리다. ──
   // bright: 1이면 위에서 내려다보며 듣는 소리(파작·바삭), 낮을수록 바닥에서 가까이 듣는 소리(고역이 눌리고 저역이 남는다)
   kill(weapon,combo=0,mult=1,delay=0,pan=0,bright=1){
@@ -375,14 +415,15 @@ class AudioFX{
     const p=1+Math.min(combo,14)*0.045, g=mult*(0.75+Math.min(combo,14)*0.03);
     const hi=(weapon==='tissue'?0.45:1)*bright;              // 고역 성분
     const bp=f=>f*(0.3+0.7*bright);                          // 밝기에 따라 대역이 내려간다
-    this.tone({t:delay,dur:0.09,gain:0.6*g*(2-bright),freq:130*p,freqEnd:40,pan});
+    const out=weapon==='pan'&&delay>=0.15&&!document.hidden?this.planPan(delay):this;
+    out.tone({t:delay,dur:0.09,gain:0.6*g*(2-bright),freq:130*p,freqEnd:40,pan});
     const n=4+Math.floor(Math.random()*4);
-    for(let i=0;i<n;i++) this.noise({t:delay+i*(0.006+Math.random()*0.012),dur:0.018+Math.random()*0.02,gain:0.55*g*hi,freq:bp((2600+Math.random()*2600)*p),q:1.3,rate:0.9+Math.random()*0.5,pan});
-    this.noise({t:delay,dur:0.07,gain:0.6*g*hi,freq:bp(1900*p),q:0.8,freqEnd:bp(800),pan});
-    this.noise({t:delay+0.012,dur:0.17,gain:0.5*g,freq:bp(720*p),q:1.6,freqEnd:200,type:'lowpass',pan});
+    for(let i=0;i<n;i++) out.noise({t:delay+i*(0.006+Math.random()*0.012),dur:0.018+Math.random()*0.02,gain:0.55*g*hi,freq:bp((2600+Math.random()*2600)*p),q:1.3,rate:0.9+Math.random()*0.5,pan});
+    out.noise({t:delay,dur:0.07,gain:0.6*g*hi,freq:bp(1900*p),q:0.8,freqEnd:bp(800),pan});
+    out.noise({t:delay+0.012,dur:0.17,gain:0.5*g,freq:bp(720*p),q:1.6,freqEnd:200,type:'lowpass',pan});
     switch(weapon){
       case 'slipper': this.noise({t:delay,dur:0.045,gain:0.7*g,freq:700,q:0.6,freqEnd:250,pan}); break;
-      case 'pan': for(const f of [1240,2870,4300]) this.tone({t:delay,dur:0.32,gain:0.09*g*hi,freq:f*(1+Math.random()*0.01),type:'sine',pan}); this.noise({t:delay,dur:0.03,gain:0.6*g*hi,freq:bp(3200),q:0.5,pan}); this.noise({t:delay,dur:0.09,gain:0.6*g,freq:800,q:1,freqEnd:300,pan}); break;
+      case 'pan': for(const f of [1240,2870,4300]) out.tone({t:delay,dur:0.32,gain:0.09*g*hi,freq:f*(1+Math.random()*0.01),type:'sine',pan}); out.noise({t:delay,dur:0.03,gain:0.6*g*hi,freq:bp(3200),q:0.5,pan}); out.noise({t:delay,dur:0.09,gain:0.6*g,freq:800,q:1,freqEnd:300,pan}); break;
       case 'book': this.noise({t:delay,dur:0.14,gain:0.9*g,freq:260,q:0.7,type:'lowpass',freqEnd:120,pan}); break;
       case 'tissue': this.noise({t:delay,dur:0.22,gain:0.6*g,freq:420,q:1.2,type:'lowpass',freqEnd:160,pan}); break;
       case 'hand': this.noise({t:delay,dur:0.028,gain:0.8*g*hi,freq:bp(1500),q:0.5,pan}); this.noise({t:delay,dur:0.06,gain:0.6*g,freq:500,q:0.8,freqEnd:200,pan}); break;
@@ -504,6 +545,9 @@ class AudioFX{
   toxWarn(){ if(!this.ctx) return; this.tone({dur:0.18,gain:0.1,freq:210,freqEnd:150,type:'sawtooth'}); }
 }
 const SFX=new AudioFX();
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&SFX._panQueue.length)SFX.flushPan(true);
+});
 // 휴대폰 브라우저는 손가락을 '뗄 때'만 소리 재생을 허락한다. 누를 때만 깨우면 끝까지 무음이 된다.
 for(const ev of ['pointerdown','pointerup','touchend','click','keydown']) window.addEventListener(ev,()=>SFX.ensure(),{capture:true,passive:true});
 
@@ -2221,14 +2265,16 @@ class Round1{
     const hoverOn=inp.lastType==='mouse'&&inp.mouse.live&&!this.strikes.length&&!this.hold&&!this.intro;
     for(const k in this.itemMeshes){ const m=this.itemMeshes[k]; if(m.userData.busy) continue; if(this.hold&&this.hold.item===k) continue; m.visible=(hoverOn&&k===this.item); }
     if(hoverOn){ if(inp.mouse.x!==this.lastMx||inp.mouse.y!==this.lastMy){ this.lastMx=inp.mouse.x; this.lastMy=inp.mouse.y; this.touch(); } const p=this.floorPoint(inp.mouse.x,inp.mouse.y); if(p){ const m=this.itemMeshes[this.item]; this.hoverT+=dt; if(m.userData.yawFor!==this.item){ m.userData.yawFor=this.item; m.userData.yaw=this.itemYaw(this.item); } m.position.set(p.x,(it.hover||0.15)+Math.sin(this.hoverT*3)*0.01,p.z); m.rotation.set(0,it.cone?Math.atan2(G.camUp.x,G.camUp.z):m.userData.yaw,0); } }
+    let panWinding=false,panLanded=false;
     for(let i=this.strikes.length-1;i>=0;i--){ const s=this.strikes[i], sit=ITEMS[s.item], m=s.m; s.t+=dt; m.visible=true;
       if(s.phase==='windup'){ const k=Math.min(1,s.t/sit.windup), e=k*k; m.position.set(lerp(s.from.x,s.x,e),lerp(s.from.y,0.006,e),lerp(s.from.z,s.z,e)); m.rotation.set(-0.3*(1-e),s.yaw,0);
+        if(s.item==='pan'){ if(k<1)panWinding=true; else panLanded=true; }
         if(k>=1){ s.phase='rest'; s.t=0; m.position.set(s.x,0.006,s.z); m.rotation.set(0,s.yaw,0); this.impact(s.x,s.z,s.item); } }
       else if(s.phase==='rest'){ if(s.t>=sit.rest){ s.phase='up'; s.t=0; } }
       else { const k=Math.min(1,s.t/0.16); m.position.y=lerp(0.006,(sit.hover||0.2)+0.22,k*k); if(k>=1){ this.freeStrike(s); this.strikes.splice(i,1); } }
     }
-
-
+    // 여러 번 눌러도 프레임당 한 번만 보충한다. 타격 순간에는 빈 회로를 채우지 않는다.
+    if(panWinding||SFX._panQueue.length)SFX.preparePan(panWinding&&!panLanded);
 
    if(this.hold){ const h=this.hold, hit=ITEMS[h.item], m=this.itemMeshes[h.item], c=hit.cone; h.t+=dt; this.touch(); m.visible=true;
       const yaw=Math.atan2(h.dx,h.dz); m.position.set(h.x,hit.hover,h.z); m.rotation.set(0,yaw,0);
