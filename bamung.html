@@ -784,6 +784,7 @@ function clipToTank(p,on){ const want=on?GLASS_CLIP:null;
   p.m.g.traverse(o=>{ if(!o.isMesh) return; for(const m of Array.isArray(o.material)?o.material:[o.material]){ if(!m||m.clippingPlanes===want) continue; m.clippingPlanes=want; m.clipShadows=!!on; m.needsUpdate=true; } }); }
 function spawnPet(rec){
   const p=new Pet(rec,world); clipToTank(p,true);
+  if(limbSupported)p.m.groupedLimbMaterial=p.m.limbMat.clone();
   const r=world.placeOnFloor(p)||world.resolve(p.x,p.z,p); p.x=r.x; p.z=r.z;
   if(p.dead) p.act_dead(0,p.act,p.T); else p.floorPose();
   p.syncPose(0);
@@ -849,7 +850,7 @@ function refreshResidents(latest=readScene()){
     if(arrivingPet===p) arrivingPet=null;
     if(world.talk?.a===p||world.talk?.b===p) world.endTalk();
     if(p.act) p.endAct(p.act);
-    p.buried=true; petRoot.remove(p.m.g);
+    p.buried=true; freeLimbs(p); petRoot.remove(p.m.g);
     world.pets.splice(world.pets.indexOf(p),1); removeFallenOf(p.id);
   }
   for(const rec of byId.values()){
@@ -905,7 +906,7 @@ function bury(p){
   removeFallenOf(p.id);
   store.pets=store.pets.filter(x=>x!==r);
   const i=world.pets.indexOf(p); if(i>=0) world.pets.splice(i,1);
-  p.buried=true; petRoot.remove(p.m.g); updateShadowBudget();
+  p.buried=true; freeLimbs(p); petRoot.remove(p.m.g); updateShadowBudget();
   rebuildGraves(); S.bury();
   toast(tr("{0}{1} 묻어 주었어요.", p.name, jo(p.name,'을/를')),3);
   save(); postCount(); refreshHud();
@@ -1112,7 +1113,7 @@ function finishGrab(){
     removeFallenOf(p.id);
     store.pets=store.pets.filter(x=>x!==r);
     world.pets.splice(world.pets.indexOf(p),1);
-    p.buried=true; petRoot.remove(p.m.g); updateShadowBudget();
+    p.buried=true; freeLimbs(p); petRoot.remove(p.m.g); updateShadowBudget();
     if(card.pet===p) closeSheets();
     world.relapse(p);
   }
@@ -1892,7 +1893,121 @@ function step(dt,speechDt=dt){
   const away=camAway()&&mode==='watch'; if(away!==homeShown){ homeShown=away; $('viewHome').classList.toggle('show',away); }
   updateLoops(dt);
 }
-function draw(dt){ updateCamera(dt); updateLabels(dt); renderer.render(scene,camera); drawTalk(dt); }
+// 13마리부터 원래도 그림자를 드리우지 않는 다리·더듬이만 개체별로 한 번에 그린다.
+// 움직임, 유리면 잘림, 나이별 마디 수, 카메라에 따른 부위 순서를 그대로 쓴다.
+const limbBatches=new Map(), maskedLimbs=[];
+const limbPV=new THREE.Matrix4(), limbClip=new THREE.Frustum(), limbZ=new THREE.Vector4();
+const limbMV=new THREE.Matrix4(), limbN=new THREE.Matrix3();
+const limbSupported=renderer.capabilities.maxVertexUniforms>=256 &&
+  THREE.ShaderChunk.defaultnormal_vertex.includes('normalMatrix * transformedNormal');
+const LIMB_CAP=24; // 양쪽 더듬이 6마디씩 + 여섯 다리 2마디씩
+let limbTemplate=null;
+function makeLimbBatches(p){
+  if(limbBatches.has(p))return limbBatches.get(p);
+  const model=p.m, parts=[];
+  model.inner.traverse(m=>{
+    if(m.isMesh&&m.material===model.limbMat)parts.push({m,id:parts.length,depth:0,indices:null});
+  });
+  if(parts.length!==LIMB_CAP)return null;
+  if(!limbTemplate){
+    const geo=mergeGeometries(parts.map(q=>q.m.geometry),false);
+    if(!geo)return null;
+    const ids=new Uint8Array(geo.attributes.position.count);
+    let v=0,i=0;
+    const indices=parts.map(q=>{
+      const src=q.m.geometry,n=src.attributes.position.count,k=src.index.count;
+      ids.fill(q.id,v,v+n);v+=n;i+=k;
+      return geo.index.array.slice(i-k,i);
+    });
+    geo.setAttribute('limbSlot',new THREE.BufferAttribute(ids,1));
+    limbTemplate={geo,indices};
+  }
+  for(const q of parts)q.indices=limbTemplate.indices[q.id];
+  const geo=limbTemplate.geo.clone();geo.index.setUsage(THREE.DynamicDrawUsage);
+  const views=new Float32Array(16*LIMB_CAP), normals=new Float32Array(9*LIMB_CAP);
+  const mat=model.groupedLimbMaterial;
+  // 개별 메시와 같은 정밀도로 계산한 view·normal 행렬을 사용한다.
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.limbViews={value:views};
+    shader.uniforms.limbNormals={value:normals};
+    shader.uniforms.worldFromView={value:camera.matrixWorld};
+    const normal=THREE.ShaderChunk.defaultnormal_vertex.replace('normalMatrix * transformedNormal','limbNormals[int(limbSlot)] * transformedNormal');
+    shader.vertexShader='attribute float limbSlot; uniform mat4 limbViews[24]; uniform mat3 limbNormals[24]; uniform mat4 worldFromView;\n'+shader.vertexShader
+      .replace('#include <project_vertex>','vec4 mvPosition=limbViews[int(limbSlot)] * vec4(transformed,1.0); gl_Position=projectionMatrix * mvPosition;')
+      .replace('#include <defaultnormal_vertex>',normal)
+      .replace('#include <worldpos_vertex>','vec4 worldPosition=worldFromView * mvPosition;');
+  };
+  const mesh=new THREE.Mesh(geo,mat);mesh.frustumCulled=false;mesh.visible=false;
+  scene.add(mesh);
+  const group={mesh,parts,views,normals,visible:[],order:[]};
+  limbBatches.set(p,group);
+  return group;
+}
+function freeLimbs(p){
+  const group=limbBatches.get(p);
+  if(group){scene.remove(group.mesh);group.mesh.geometry.dispose();limbBatches.delete(p);}
+  p.m.groupedLimbMaterial?.dispose();
+}
+function limbOrder(a,b){return a.depth-b.depth||a.m.id-b.m.id;}
+function groupLimbs(){
+  limbPV.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  limbClip.setFromProjectionMatrix(limbPV);
+  // 한꺼번에 30마리분을 만들지 않는다. 준비 전에는 기존 메시가 그대로 보인다.
+  let budget=2;
+  for(const p of world.pets){
+    if(p.away||!p.m.g.visible||!p.m.inner.visible||p===grab?.p)continue;
+    let group=limbBatches.get(p);
+    if(!group){if(budget<=0)continue; --budget;group=makeLimbBatches(p);if(!group)continue;}
+    const {mesh,parts,views,normals,visible,order}=group;
+    const src=p.m.limbMat,mat=mesh.material;
+    if(!src.visible)continue;
+    if(mat.clippingPlanes!==src.clippingPlanes){
+      mat.clippingPlanes=src.clippingPlanes;mat.clipShadows=src.clipShadows;mat.needsUpdate=true;
+    }
+    visible.length=0;
+    for(const q of parts){
+      const m=q.m;
+      if(!m.visible||m.castShadow||m.material!==src)continue;
+      let parent=m.parent;
+      while(parent&&parent.visible)parent=parent.parent;
+      if(parent)continue;
+      maskedLimbs.push(m);m.visible=false;
+      if(m.frustumCulled&&!limbClip.intersectsObject(m))continue;
+      q.depth=limbZ.copy(m.geometry.boundingSphere.center).applyMatrix4(m.matrixWorld).applyMatrix4(limbPV).z;
+      limbMV.multiplyMatrices(camera.matrixWorldInverse,m.matrixWorld).toArray(views,q.id*16);
+      limbN.getNormalMatrix(limbMV).toArray(normals,q.id*9);
+      visible.push(q);
+    }
+    if(!visible.length)continue;
+    // 원래의 불투명 메시 정렬 순서를 보존해 겹치는 관절이 깜박이지 않게 한다.
+    visible.sort(limbOrder);
+    const geo=mesh.geometry;
+    let changed=order.length!==visible.length,offset=0;
+    for(let j=0;j<visible.length;j++){
+      const q=visible[j];
+      if(order[j]!==q.id)changed=true;
+      if(changed){geo.index.array.set(q.indices,offset);order[j]=q.id;}
+      offset+=q.indices.length;
+    }
+    order.length=visible.length;
+    if(changed){geo.setDrawRange(0,offset);geo.index.needsUpdate=true;}
+    mesh.visible=true;
+  }
+}
+function restoreLimbs(){
+  for(const m of maskedLimbs)m.visible=true;
+  maskedLimbs.length=0;
+  for(const group of limbBatches.values())group.mesh.visible=false;
+}
+// 실제 그리기 동안만 전환한다. 사진·꾸미기·집기 판정은 원본 메시로 처리한다.
+function renderTank(){
+  if(!limbSupported||limbShadows||cam.mode!=='tank'||!petRoot.visible){renderer.render(scene,camera);return;}
+  const before=scene.onBeforeRender;
+  scene.onBeforeRender=groupLimbs;
+  try{renderer.render(scene,camera);}
+  finally{scene.onBeforeRender=before;restoreLimbs();}
+}
+function draw(dt){ updateCamera(dt); updateLabels(dt); renderTank(); drawTalk(dt); }
 function frame(ts){
   raf=requestAnimationFrame(frame);
   if(document.hidden){ last=0; return; }

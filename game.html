@@ -279,7 +279,55 @@ function roachMove(x,z,nx,nz){
 
 // ───────── 소리 ─────────
 class AudioFX{
-  constructor(){this.ctx=null;this.loops={};}
+  constructor(){
+    this.ctx=null;this.loops={};
+    this._stock=[[],[],[]]; // 잡음, 떨리는 잡음, 발진기. 아직 재생을 시작하지 않은 회로만 보관
+    this._target=[88,5,50];
+    this._scheduled=false;
+  }
+  makeVoice(kind){
+    const c=this.ctx, g=c.createGain(), p=c.createStereoPanner();
+    const v={g,p};
+    if(kind===2){
+      v.o=c.createOscillator(); v.o.connect(g);
+    }else{
+      v.s=c.createBufferSource();v.s.buffer=this.noiseBuf;v.s.loop=true;
+      v.f=c.createBiquadFilter();v.s.connect(v.f);v.f.connect(g);
+    }
+    if(kind===1){v.tg=c.createGain();g.connect(v.tg);v.tg.connect(p);}
+    else g.connect(p);
+    return v;
+  }
+  // 먹이로 모으는 동안 미리 준비한다. 소리를 미리 정하지 않고 실제 타격의 위치·콤보·시각을 쓴다.
+  warmVoices(crowd=false){
+    if(crowd){ this._target[0]=264;this._target[2]=96; }
+    if(this._scheduled||!this.ctx||this._noWarm||document.hidden)return;
+    this._scheduled=true;
+    const fill=deadline=>{
+      this._scheduled=false;
+      if(document.hidden||this.ctx.state==='closed')return;
+      const start=performance.now();
+      try{
+        do{
+          let kind=-1, need=0;
+          for(let i=0;i<3;i++){
+            const fraction=1-this._stock[i].length/this._target[i];
+            if(fraction>need){need=fraction;kind=i;}
+          }
+          if(kind<0)return;
+          this._stock[kind].push(this.makeVoice(kind));
+        }while(performance.now()-start<1.2&&(!deadline||deadline.didTimeout||deadline.timeRemaining()>1));
+        this.warmVoices();
+      }catch{this._noWarm=true;}
+    };
+    if(window.requestIdleCallback)requestIdleCallback(fill,{timeout:90});
+    else setTimeout(fill,24);
+  }
+  takeVoice(kind){
+    if(!this._scheduled)this.warmVoices();
+    // 준비량보다 큰 타격이나 연속 입력도 그 자리에서 남은 회로를 만들어 전부 재생한다.
+    return this._stock[kind].pop()||this.makeVoice(kind);
+  }
   ensure(){
     if(!this.ctx){
       const C=window.AudioContext||window.webkitAudioContext; if(!C) return;
@@ -290,7 +338,7 @@ class AudioFX{
       this.master.connect(this.comp); this.comp.connect(this.ctx.destination);
       const len=this.ctx.sampleRate*2, buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate), d=buf.getChannelData(0);
       for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
-      this.noiseBuf=buf;
+      this.noiseBuf=buf; this.warmVoices();
     }
     if(this.ctx.state==='suspended') this.ctx.resume().catch(()=>{});
   }
@@ -298,24 +346,23 @@ class AudioFX{
   env(g,t,att,dur,peak){ g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002),t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+att+dur); }
   noise({t=0,dur=0.1,gain=0.5,att=0.002,type='bandpass',freq=2000,q=1,freqEnd=null,rate=1,pan=0,trem=0}={}){
     if(!this.ctx) return; const c=this.ctx, t0=c.currentTime+t;
-    const s=c.createBufferSource(); s.buffer=this.noiseBuf; s.loop=true; s.playbackRate.value=rate;
+    const {s,f,g,p,tg}=this.takeVoice(trem>0?1:0); s.playbackRate.value=rate;
     s.start(t0,Math.random()*1.5);
-    const f=c.createBiquadFilter(); f.type=type; f.frequency.setValueAtTime(freq,t0); f.Q.value=q;
+    f.type=type; f.frequency.setValueAtTime(freq,t0); f.Q.value=q;
     if(freqEnd) f.frequency.exponentialRampToValueAtTime(Math.max(20,freqEnd),t0+att+dur);
-    const g=c.createGain(); this.env(g,t0,att,dur,gain);
-    let node=g;
-    if(trem>0){ const tg=c.createGain(); const n=Math.floor((att+dur)*trem*2)+2; const arr=new Float32Array(n); for(let i=0;i<n;i++) arr[i]=0.35+0.65*(i%2); tg.gain.setValueCurveAtTime(arr,t0,att+dur+0.01); g.connect(tg); node=tg; }
-    const p=c.createStereoPanner(); p.pan.value=clamp(pan,-1,1);
-    s.connect(f); f.connect(g); node.connect(p); p.connect(this.master);
+    this.env(g,t0,att,dur,gain);
+    if(trem>0){ const n=Math.floor((att+dur)*trem*2)+2; const arr=new Float32Array(n); for(let i=0;i<n;i++) arr[i]=0.35+0.65*(i%2); tg.gain.setValueCurveAtTime(arr,t0,att+dur+0.01); }
+    p.pan.value=clamp(pan,-1,1);
+    p.connect(this.master);
     s.stop(t0+att+dur+0.05);
   }
   tone({t=0,dur=0.1,gain=0.3,att=0.002,freq=200,freqEnd=null,type='sine',pan=0}={}){
     if(!this.ctx) return; const c=this.ctx, t0=c.currentTime+t;
-    const o=c.createOscillator(); o.type=type; o.frequency.setValueAtTime(freq,t0);
+    const {o,g,p}=this.takeVoice(2); o.type=type; o.frequency.setValueAtTime(freq,t0);
     if(freqEnd) o.frequency.exponentialRampToValueAtTime(Math.max(20,freqEnd),t0+att+dur);
-    const g=c.createGain(); this.env(g,t0,att,dur,gain);
-    const p=c.createStereoPanner(); p.pan.value=clamp(pan,-1,1);
-    o.connect(g); g.connect(p); p.connect(this.master); o.start(t0); o.stop(t0+att+dur+0.05);
+    this.env(g,t0,att,dur,gain);
+    p.pan.value=clamp(pan,-1,1);
+    p.connect(this.master); o.start(t0); o.stop(t0+att+dur+0.05);
   }
   loop(name,make){ if(!this.ctx||this.loops[name]) return; const c=this.ctx; const g=c.createGain(); g.gain.setValueAtTime(0.0001,c.currentTime); g.connect(this.master); const nodes=make(c,g); this.loops[name]={g,nodes}; g.gain.exponentialRampToValueAtTime(1,c.currentTime+0.06); }
   stopLoop(name){ const L=this.loops[name]; if(!L) return; const c=this.ctx; L.g.gain.cancelScheduledValues(c.currentTime); L.g.gain.setValueAtTime(L.g.gain.value||0.5,c.currentTime); L.g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.12); setTimeout(()=>{L.nodes.forEach(n=>{try{n.stop();}catch(e){}});},200); delete this.loops[name]; }
@@ -1162,17 +1209,47 @@ function riceBait(){
 }
 class Corpses{
   constructor(scene,cap=600){
+    this.repack=new Set();
     this.scene=scene; this.cap=cap; this.list=[]; this.head=0; this.kinds={}; this.legMesh={}; this.twitching=new Set();
     this.d=new THREE.Object3D(); this.m4=new THREE.Matrix4(); this.m5=new THREE.Matrix4(); this.zero=new THREE.Matrix4().makeScale(0,0,0);
   }
-  mkMesh(geo,mat,cap){ const m=new THREE.InstancedMesh(geo,mat,cap); m.count=0; m.visible=false; m.frustumCulled=false; m.castShadow=true; m.receiveShadow=true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.free=[]; m.userData.top=0; m.renderOrder=-2;   // 바닥 다음, 다른 것들보다 먼저 그린다 (Corpses 위 설명 참고)
+  mkMesh(geo,mat,cap){ const m=new THREE.InstancedMesh(geo,mat,cap); m.count=0; m.visible=false; m.frustumCulled=false; m.castShadow=true; m.receiveShadow=true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.userData.free=[]; m.userData.top=0; m.owners=[]; m.renderOrder=-2;   // 바닥 다음, 다른 것들보다 먼저 그린다 (Corpses 위 설명 참고)
     // 진물은 바닥에 낮게 깔려 있어 그림자가 바닥에도 껍데기에도 닿지 않는다(그림자 띄움 1.2cm보다 낮다). 그림자 그리기에서 빼도 화면은 같고, 시체 그리는 양이 4분의 1쯤 준다
     if(mat===MAT.goo) m.castShadow=false;
     // 행렬은 바뀐 칸만 올린다 — 시체가 수백 구면 다리가 꿈틀대는 동안 행렬 전체를 매 장면 통째로 올리느라 폰이 버벅인다
     const set=m.setMatrixAt.bind(m); m.setMatrixAt=(i,M)=>{ set(i,M); m.instanceMatrix.addUpdateRange(i*16,16); };
     this.scene.add(m); return m; }
-  alloc(m){ let i=m.userData.free.length?m.userData.free.pop():m.userData.top++; if(i>=m.instanceMatrix.count) i=m.instanceMatrix.count-1; m.count=Math.max(m.count,i+1); m.visible=true; return i; }
-  release(m,i){ m.setMatrixAt(i,this.zero); m.instanceMatrix.needsUpdate=true; m.userData.free.push(i); }
+  alloc(m,owner,field){
+    const data=m.userData, i=data.free.length?data.free.pop():data.top++;
+    m.owners[i]=owner; m.slotField=field;
+    m.count=Math.max(m.count,i+1);m.visible=true;return i;
+  }
+  release(m,i){
+    m.owners[i]=null; m.userData.free.push(i); this.repack.add(m);
+    m.setMatrixAt(i,this.zero);m.instanceMatrix.needsUpdate=true;
+  }
+  // 청소기와 간병이 한 프레임에 여러 마리를 치워도 묶음마다 한 번만 빈칸을 없앤다.
+  // 남은 개체의 그리기 순서와 다리별 경련 상태를 보존한다.
+  compact(){
+    for(const m of this.repack){
+      const data=m.userData;
+      if(!data.free.length)continue; // 같은 프레임에 재사용
+      const a=m.instanceMatrix, owners=m.owners;
+      let dst=0;
+      for(let i=0;i<m.count;i++){
+        const owner=owners[i];if(!owner)continue;
+        if(i!==dst){
+          a.array.copyWithin(dst*16,i*16,(i+1)*16);
+          owner[m.slotField]=dst;owners[dst]=owner;
+        }
+        dst++;
+      }
+      owners.length=m.count=data.top=dst;data.free.length=0;m.visible=dst>0;
+      a.clearUpdateRanges();
+      if(dst){a.addUpdateRange(0,dst*16);a.needsUpdate=true;}
+    }
+    this.repack.clear();
+  }
   variant(mode,v){ const K=this.kinds[mode]||(this.kinds[mode]=[]); if(K[v]) return K[v];
     const geo=buildCorpseGeo(mode,v);
     return K[v]={shell:this.mkMesh(geo.shell,mode==='burnt'?MAT.charShell:MAT.corpseShell,this.cap),goo:geo.goo?this.mkMesh(geo.goo,MAT.goo,this.cap):null,legs:geo.legs}; }
@@ -1184,13 +1261,20 @@ class Corpses{
   clear(){ for(const c of this.list) if(c) this.drop(c); this.list.length=0; this.head=0; this.twitching.clear();
     // 치운 시체 칸까지 계속 그리지 않게 묶음을 비운다
     const all=[...Object.values(this.legMesh)]; for(const K of Object.values(this.kinds)) for(const V of K) if(V){ all.push(V.shell); if(V.goo) all.push(V.goo); }
-    for(const m of all){ m.count=0; m.visible=false; m.userData.free.length=0; m.userData.top=0; } }
+    this.repack.clear();
+    for(const m of all){ m.count=0; m.visible=false; m.userData.free.length=0; m.userData.top=0; m.owners.length=0; m.instanceMatrix.clearUpdateRanges(); } }
   add(x,z,h,mode='crushed'){
     if(!CORPSE_VARIANTS[mode]) mode='crushed';
     const slot=this.head%this.cap; this.head++; if(this.list[slot]) this.drop(this.list[slot]);
     const V=this.variant(mode,Math.floor(Math.random()*CORPSE_VARIANTS[mode]));
     const c={x,z,h,sc:ROACH_L*rand(0.92,1.08),V,mode,alive:true,t:0,tw:mode==='belly'?rand(4,6.5):mode==='burnt'?1.2:rand(2.2,3.4),ph:rand(TAU),
-      si:this.alloc(V.shell),gi:V.goo?this.alloc(V.goo):-1,legs:V.legs.map(L=>{ const m=this.legs(L.style,L.i); return {L,m,i:this.alloc(m),ph:rand(TAU),f:rand(9,17)}; })};
+      si:-1,gi:-1,legs:[]};
+    c.si=this.alloc(V.shell,c,'si');
+    if(V.goo)c.gi=this.alloc(V.goo,c,'gi');
+    for(const L of V.legs){
+      const m=this.legs(L.style,L.i),leg={L,m,i:-1,ph:rand(TAU),f:rand(9,17)};
+      leg.i=this.alloc(m,leg,'i');c.legs.push(leg);
+    }
     this.list[slot]=c; this.place(c); if(c.tw>0) this.twitching.add(c);
     return c;
   }
@@ -1211,6 +1295,7 @@ class Corpses{
       this.m5.multiplyMatrices(B,d.matrix); g.m.setMatrixAt(g.i,this.m5); g.m.instanceMatrix.needsUpdate=true; }
   }
   update(dt){
+    if(this.repack.size)this.compact();
     if(!this.twitching.size) return;
     for(const c of this.twitching){ c.t+=dt; c.tw-=dt; if(!c.alive){ this.twitching.delete(c); continue; } if(c.tw<=0){ c.tw=0; this.twitching.delete(c); } this.placeLegs(c,this.base(c,this.m4)); }
   }
@@ -1764,7 +1849,7 @@ class Round1{
   this.grp.remove(b);
   b.userData.food?.dispose();
 } this.baitMeshes.length=0; this.baits.length=0; for(const k in this.itemMeshes) this.itemMeshes[k].visible=false; this.puffs.clear(); this.splat.hideAll(); this.G.ui.setKills(null); }
-  selectItem(k){ if(this.hold) this.stopHold(); this.item=k; this.G.ui.selectSlot(k); this.touch(); }
+  selectItem(k){ if(k==='pan')SFX.warmVoices(true); if(this.hold) this.stopHold(); this.item=k; this.G.ui.selectSlot(k); this.touch(); }
   level(){ return clamp(this.kills/80,0,1); }
   touch(){ this.lastAction=this.time; }
   inView(x,z,m=0){ const V=this.G.view; return Math.abs(x-this.cam.x)<V.w/2+m&&Math.abs(z-this.cam.z)<V.h/2+m; }
@@ -1928,9 +2013,9 @@ class Round1{
 
   scare(x,z,rad){ for(const r of this.roaches){ if(r.state==='dead'||r.state==='poison'||r.gone||r.startle||r.state==='flee') continue; const d=Math.hypot(r.x-x,r.z-z); if(d>rad) continue; if(r.state==='feed'&&(d>rad*0.55||Math.random()<0.5)) continue; r.startle={t:rand(0.14,0.3),ax:x,az:z}; } }
   flee(r,ax,az){ r.state='flee'; r.t=0; r.bait=null; r.fleeT=rand(0.7,1.5); r.fleeSpd=lerp(0.7,1.2,this.level())*rand(0.9,1.1); const d=Math.hypot(r.x-ax,r.z-az); r.h=(d<0.01?rand(TAU):Math.atan2(r.x-ax,r.z-az))+rand(-0.6,0.6); const hole=nearHole(r.x,r.z,0.6); r.hole=(hole&&(hole.cushion?!this.cushionF.flipped&&Math.random()<0.6:Math.random()<0.35))?hole:null; }
-  killRoach(r,weapon,cx,cz,idx=0){
+  killRoach(r,weapon,cx,cz,idx=0,refreshCount=true){
     if(r.state==='dead') return; r.state='dead'; r.startle=null; r.dead=0; r.t=0; r.bakeMode=weapon==='flame'?'burnt':weapon==='spray'?'belly':'crushed';
-    this.kills++; this.killedWith.add(weapon); this.G.ui.setKills(this.kills);
+    this.kills++; this.killedWith.add(weapon); if(refreshCount)this.G.ui.setKills(this.kills);
     const L=this.level(); this.splat.setLevel(L);
     const t=now(); if(t-this.lastKill>1.3) this.combo=0; this.combo++; this.lastKill=t; this.touch();
     const pan=clamp((r.x-this.cam.x)/2,-0.8,0.8);
@@ -1948,7 +2033,8 @@ class Round1{
     if(!this.cushionF.flipped&&this.cushionF.k<=0&&dist2(x,z,CUSHION.x,CUSHION.z)<(CUSHION.r+0.03)*(CUSHION.r+0.03)){ this.flipCushion(x,z); this.touch(); return 0; }
     for(const q of this.roaches){ if(q.state==='dead'||q.gone) continue; if(this.underCushion(q.x,q.z)) continue; if(dist2(q.x,q.z,x,z)<R*R) hit.push(q); }
     hit.sort((a,b)=>dist2(a.x,a.z,x,z)-dist2(b.x,b.z,x,z));
-    let n=0; for(const q of hit){ this.killRoach(q,item,x,z,n); n++; }
+    // 한 번에 여러 마리를 잡아도 점수 표시는 프레임에 보일 최종값만 한 번 갱신한다.
+    let n=0; for(const q of hit){ this.killRoach(q,item,x,z,n,n===hit.length-1); n++; }
   
       const nr=it.r+ROACH_R*NYMPH_SCALE;
 
@@ -2041,6 +2127,7 @@ class Round1{
     this.baitsUsed.add(kind);
     this.touch();
     SFX.spawnBait();
+    SFX.warmVoices(true);
     // 침대·냉장고 같은 가구나 방 밖을 누르면 미끼가 가구 밑에 숨어 보이지도 않고 바퀴도 못 갔다 — 가장 가까운 빈 바닥으로 옮긴다
     if(!this.okPos(x,z)){ let best=null; for(let r=0.05;r<1.5&&!best;r+=0.05) for(let k=0;k<24;k++){ const a=k/24*TAU, px=x+Math.sin(a)*r, pz=z+Math.cos(a)*r; if(this.okPos(px,pz)){ best=[px,pz]; break; } } if(best){ x=best[0]; z=best[1]; } }
 
