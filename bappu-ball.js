@@ -3,7 +3,7 @@
 // 1라운드(게임 창 안)와 slime-lab.html(별도 창) 둘 다 이 파일로 같은 공을 그린다.
 // THREE는 호출하는 쪽의 것을 받아 쓴다 (게임 렌더러는 다른 three.js 인스턴스로 만든 도형을 읽지 못한다).
 
-import {GooLayer} from './bappu-goo.js';
+import {GooLayer} from './bappu-goo.js?v=20261218';
 export const ROACH_COUNT=90;
 export const FLOOR=0.70;          // 공 단위(반지름 1)에서 바닥면 높이. 공은 무게로 이만큼 주저앉아 있다.
 const PI=Math.PI, TAU=PI*2;
@@ -164,10 +164,15 @@ export class BappuBall{
     this._m=[0,1,2,3,4,5].map(()=>new T.Matrix4());
     this._e=new T.Euler();
     this._flows=[];
-    this._mv=[0,1,2,3].map(()=>new T.Vector3());
+    this._crumbFlowPoint=new T.Vector3();
     this.buildAnchors();
     this.buildSlime(opts.segments||[44,30]);
     this.buildRoaches(opts.materials);
+    // 물리 슬롯은 고정하고 실제로 남아 있는 부위만 순서대로 GPU에 올린다.
+    this.drawSlots=Array.from({length:this.count},()=>Array.from({length:SLOTS},(_,slot)=>{
+      const mi=slot<SLOT_BODY?slot:slot<SLOT_BODY+SLOT_LEG?BODY_PIECES+(slot-SLOT_BODY)%6:NP-1;
+      return [mi,0];
+    }));
     this.buildPieceCenters();
     this.buildCrumbs();
     this.buildBeads();
@@ -361,15 +366,23 @@ export class BappuBall{
   }
 
   // ── 바퀴 붙이기 / 상태 ──
-  /** anchor 자리에 바퀴 i를 붙인다. pose: bakeRoachPose() 결과 */
-  /** 붙은 바퀴 수만큼만 그린다 (빈 슬롯까지 정점을 돌리지 않게) */
-  setDrawCount(n){
-    n=Math.max(0,Math.min(this.count,n));
-    for(let p=0;p<NP;p++){ const k=PIECES[p].kind; this.meshes[p].count=k==='ant'?n*6:(k==='fem'||k==='tib')?n*2:n; }
+  rebuildDrawSlots(){
+    for(const mesh of this.meshes)mesh.count=0;
+    for(const r of this.roaches){
+      if(!r.used)continue;
+      const indices=this.drawSlots[r.i];
+      for(let slot=0;slot<SLOTS;slot++){
+        const address=indices[slot];
+        address[1]=r.state[slot]===2?-1:this.meshes[address[0]].count++;
+      }
+    }
+    this.slotsDirty=false;
+    this.dirty=this.fragDirty=true;
   }
+  /** anchor 자리에 바퀴 i를 붙인다. pose: bakeRoachPose() 결과 */
   attach(i,anchor,spin,pose){
     const r=this.roaches[i]; r.used=true; r.anchor=anchor; r.spin=spin; this.anchorUsed[anchor]=1;
-    let top=0; for(let k=0;k<this.count;k++) if(this.roaches[k].used||k===i) top=k+1; this.setDrawCount(top);
+    this.slotsDirty=true;
     if(pose?.legs) r.legs.set(pose.legs); else this.defaultLegs(r.legs);
     r.antPhase=pose?.antPhase??Math.random()*TAU; r.stage=0; r.flat=0; r.state.fill(0); r.dmg.fill(0); r.frag.fill(null); r.alive=true;
     for(let s=0;s<SLOTS;s++) r.dmg[s*4+3]=1;
@@ -487,7 +500,7 @@ export class BappuBall{
         this.anchorFrame(r.anchor,r.spin,bp,bn,bf);
         out.burst.push({p:bp.clone(),n:bn.clone(),k:r.stage<2?(a<0.62?1:0.6):0.4,bead:r.squeeze||0});
       }
-      if(r.squeeze){ r.squeeze=0; for(let j=0;j<3;j++) this.beads.setMatrixAt(r.i*3+j,this._zeroM); this.beads.instanceMatrix.needsUpdate=true; }
+      r.squeeze=0;
       this.setStage(r,st,a<0.9);
       out.changed++;
       for(let slot=0;slot<SLOTS;slot++){
@@ -542,7 +555,7 @@ export class BappuBall{
     const T=this.T; if(r.state[slot]!==0) return;
     const m=this._m[0]; this.pieceMatrix(r,slot,m);
     const p=new T.Vector3(), q=new T.Quaternion(), s=new T.Vector3(); m.decompose(p,q,s);
-    if(s.lengthSq()<1e-9){ r.state[slot]=2; return; }
+    if(s.lengthSq()<1e-9){ r.state[slot]=2; this.slotsDirty=true; return; }
     const mi=this.instanceSlot(r,slot)[0];
     p.copy(this.pieceCen[mi]).applyMatrix4(m);                       // 조각 자기 가운데 (여기를 축으로 돈다)
     const rmax=clamp(MIX_RMAX-0.6*this.pieceExt[mi]*Math.max(s.x,s.y,s.z),0.7,MIX_RMAX);   // 큰 조각일수록 겉에서 조금 더 안쪽
@@ -599,7 +612,7 @@ export class BappuBall{
     const zero=this._m[0].makeScale(0,0,0); for(const im of this.meshes){ const cap=im.instanceMatrix.count; for(let i=0;i<cap;i++) im.setMatrixAt(i,zero); im.instanceMatrix.needsUpdate=true; }
     if(this.beads){ const bc=this.beads.instanceMatrix.count; for(let i=0;i<bc;i++) this.beads.setMatrixAt(i,this._zeroM); this.beads.instanceMatrix.needsUpdate=true; this.beads.count=0; }
     this.bubbleAnim?.fill(-1);
-    this.setDrawCount(0); this.dirty=true; this.fadeRoaches(1);
+    this.rebuildDrawSlots(); this.fadeRoaches(1);
   }
   fadeRoaches(a){ this.fade=a; }
 
@@ -645,11 +658,7 @@ export class BappuBall{
     Dm.makeScale(1-seg*0.25,1,1-seg*0.25); Dm.setPosition(0,0.19,0); L.multiply(Dm);
     return out.multiplyMatrices(M,L);
   }
-  instanceSlot(r,slot){ // (mesh index, instance index)
-    if(slot<SLOT_BODY) return [slot,r.i];
-    if(slot<SLOT_BODY+SLOT_LEG){ const k=Math.floor((slot-SLOT_BODY)/2), isTib=(slot-SLOT_BODY)%2, i=k%3, side=k<3?0:1; return [BODY_PIECES+i*2+isTib,r.i*2+side]; }
-    return [NP-1,r.i*6+(slot-SLOT_BODY-SLOT_LEG)];
-  }
+  instanceSlot(r,slot){ return this.drawSlots[r.i][slot]; }
 
   // ── 매 프레임 ──
 
@@ -676,6 +685,7 @@ export class BappuBall{
     this.knead(dt);
     this.goo.update(dt);
     this.updateLife(dt);
+    if(this.slotsDirty)this.rebuildDrawSlots();
     // 살아 있는 바퀴 경련
     for(const r of this.roaches){ if(!r.used||!r.alive)continue; if(r.twitch>0){ r.twitchT+=dt; r.twitch-=dt*1.6; if(r.twitch<=0){r.twitch=0; this.markLeg(r);} else this.markLeg(r); } else if(Math.random()<dt*0.12){ r.twitch=1; r.twitchT=0; r.twitchLeg=Math.floor(Math.random()*6); } }
     if(this.dirty){ this.updateSlime(); this.updateRoaches(); this.updateCrumbs(); this.dirty=false; this.fragDirty=true; }
@@ -694,7 +704,7 @@ export class BappuBall{
   updateLife(dt){
     const nW=this._tmp[15], m=this._m[0], L=this._m[1];
     const ka=1-Math.exp(-7*dt), kb=1-Math.exp(-2.2*dt), ks=1-Math.exp(-6*dt);
-    let beadsUp=false, agitated=false;
+    let beadCount=0, agitated=false;
     for(const r of this.roaches){
       if(!r.used) continue;
       let ag=0, sq=0;
@@ -709,17 +719,16 @@ export class BappuBall{
       }
       const pa=r.agit||0; r.agit=pa+(ag-pa)*(ag>pa?ka:kb); if(r.agit<0.02) r.agit=0; else agitated=true;
       const pq=r.squeeze||0; r.squeeze=pq+(sq-pq)*(sq>pq?ks:kb); if(r.squeeze<0.01) r.squeeze=0;
-      if(r.squeeze>0||pq>0){
-        beadsUp=true;
+      if(r.squeeze>0){
         for(let j=0;j<3;j++){
-          if(r.squeeze<=0){ this.beads.setMatrixAt(r.i*3+j,this._zeroM); continue; }
           const bp=BEAD_POS[j], s=0.08*Math.sqrt(r.squeeze)*(0.75+0.5*hash(r.i*5.1+j)), side=j===2&&hash(r.i*2.3)<0.5?-1:1;
           L.makeScale(s,s*0.8,s).setPosition(bp[0]*side,bp[1],bp[2]);
-          m.multiplyMatrices(r.anchorMat,L); this.beads.setMatrixAt(r.i*3+j,m);
+          m.multiplyMatrices(r.anchorMat,L); this.beads.setMatrixAt(beadCount++,m);
         }
       }
     }
-    if(beadsUp){ this.beads.count=this.count*3; this.beads.instanceMatrix.needsUpdate=true; }
+    this.beads.count=beadCount;
+    if(beadCount)this.beads.instanceMatrix.needsUpdate=true;
     if(agitated) this.dirty=true;
     // 터진 기포: 작아지며 사라졌다가 잠시 뒤 다른 자리에서 다시 생긴다
     const A=this.bubbleAnim; let bub=false;
@@ -739,7 +748,7 @@ export class BappuBall{
   }
   bubbleScale(i){ const t=this.bubbleAnim?this.bubbleAnim[i]:-1; if(t<0) return 1; if(t<0.07) return 1-t/0.07; if(t<1.5) return 0; return Math.min(1,(t-1.5)/0.4); }
   knead(dt){
-    const T=this.T, flows=[];
+    const T=this.T, flows=this._flows; flows.length=0;
     for(const d of this.dents){
       if(!d._mixDir||d.t<d._mixTime){
         d._mixK=0; d._mixDir=d.dir.clone(); d._mixDrag=d.drag||0;
@@ -764,50 +773,64 @@ export class BappuBall{
       d._mixK=k; d._mixDir.copy(d.dir); d._mixDrag=d.drag||0; d._mixTime=d.t;
       if(d._mixDK>1e-6||d._mixDragAmt>0) flows.push(d);
     }
-    this._flows=flows;
     if(!flows.length) return;
 
     const RB2=MIX_RB*MIX_RB;
-    // 모든 손가락의 흐름을 더한 속도. 이번 프레임 동안(가상 시간 0→1) 적분하면 옮겨질 거리가 된다
-    const vel=(p,out)=>{
-      out.set(0,0,0);
-      const rr=p.lengthSq(), H=1-rr/RB2;
-      for(const d of flows){
-        const D=d.dir, s=p.dot(D);
-        if(d._mixDK>0&&s>MIX_S0){
-          // 고리 소용돌이: 벡터 퍼텐셜 F·(D×p), F=-G(축에서 거리)·S(깊이)·H(경계). v=∇F×(D×p)+2F·D
-          const w=Math.max(0.15,d.w)*MIX_PRESS_W, w2=w*w, rho2=Math.max(0,rr-s*s);
-          if(rho2<9*w2){
-            const G=Math.exp(-rho2/w2), S=sstep(MIX_S0,MIX_S1,s), Sp=dsstep(MIX_S0,MIX_S1,s);
-            const F=-G*S*H, al=-2*F/w2+2*G*S/RB2, be=2*s*F/w2-G*Sp*H, a=MIX_PRESS*d._mixDK;
-            out.addScaledVector(D,a*(al*rr+be*s+2*F)).addScaledVector(p,-a*(al*s+be));
-          }
-        }
-        if(d._mixDragAmt>0){
-          // 굴림 소용돌이: 흐름함수 Ψ=E(손가락 밑 깊이 c 둘레)·H, 축 b=D×(끄는 방향), v=∇Ψ×b
-          const sg=Math.max(0.15,d.w)*MIX_ROLL_W, sg2=sg*sg, c=d._mixC;
-          const qx=p.x-c.x, qy=p.y-c.y, qz=p.z-c.z, q2=qx*qx+qy*qy+qz*qz;
-          if(q2<9*sg2){
-            const E=Math.exp(-q2/sg2), a=MIX_DRAG*d._mixDragAmt, k1=-2*E*H/sg2, k2=-2*E/RB2, b=d._mixB;
-            const gx=k1*qx+k2*p.x, gy=k1*qy+k2*p.y, gz=k1*qz+k2*p.z;
-            out.x+=a*(gy*b.z-gz*b.y); out.y+=a*(gz*b.x-gx*b.z); out.z+=a*(gx*b.y-gy*b.x);
-          }
-        }
-      }
-      return out;
-    };
-    let amt=0; for(const d of flows) amt+=MIX_PRESS*d._mixDK*1.7+MIX_DRAG*d._mixDragAmt*1.9;   // 이번 프레임 최대 이동 거리 어림
+    // 각 손가락의 너비와 세기는 한 프레임 동안 일정하다.
+    // 원래의 중간점 적분 횟수와 압입 → 굴림 순서를 그대로 지킨다.
+    let amt=0;
+    for(const d of flows){
+      const w=Math.max(0.15,d.w)*MIX_PRESS_W, sg=Math.max(0.15,d.w)*MIX_ROLL_W;
+      d.pressW2=w*w; d.rollW2=sg*sg;
+      d.pressA=MIX_PRESS*d._mixDK; d.rollA=MIX_DRAG*d._mixDragAmt;
+      amt+=d.pressA*1.7+d.rollA*1.9;
+    }
     const steps=Math.min(10,Math.max(1,Math.ceil(amt/MIX_STEP))), h=1/steps;
-    const v1=this._mv[0], v2=this._mv[1], mid=this._mv[2];
-    // 중간점 적분. strength: 조각 종류마다 흐름을 타는 정도, rmax: 그 조각이 있을 수 있는 가장 바깥
     const transport=(rest,strength,rmax=MIX_RMAX)=>{
-      const x=rest.x,y=rest.y,z=rest.z, hs=h*strength;
+      const hs=h*strength;
+      let x=rest.x,y=rest.y,z=rest.z;
       for(let i=0;i<steps;i++){
-        vel(rest,v1); mid.copy(rest).addScaledVector(v1,0.5*hs);
-        vel(mid,v2); rest.addScaledVector(v2,hs);
+        let px=x,py=y,pz=z;
+        for(let pass=0;pass<2;pass++){
+          const rr=px*px+py*py+pz*pz, H=1-rr/RB2;
+          let vx=0,vy=0,vz=0;
+          for(let fi=0;fi<flows.length;fi++){
+            const d=flows[fi];
+            if(d.pressA>0){
+              const D=d.dir, s=px*D.x+py*D.y+pz*D.z;
+              if(s>MIX_S0){
+                const w2=d.pressW2, rho2=Math.max(0,rr-s*s);
+                if(rho2<9*w2){
+                  const G=Math.exp(-rho2/w2), S=sstep(MIX_S0,MIX_S1,s), Sp=dsstep(MIX_S0,MIX_S1,s);
+                  const F=-G*S*H, al=-2*F/w2+2*G*S/RB2, be=2*s*F/w2-G*Sp*H;
+                  const along=d.pressA*(al*rr+be*s+2*F), radial=-d.pressA*(al*s+be);
+                  vx+=D.x*along; vy+=D.y*along; vz+=D.z*along;
+                  vx+=px*radial; vy+=py*radial; vz+=pz*radial;
+                }
+              }
+            }
+            if(d.rollA>0){
+              const sg2=d.rollW2,c=d._mixC;
+              const qx=px-c.x,qy=py-c.y,qz=pz-c.z,q2=qx*qx+qy*qy+qz*qz;
+              if(q2<9*sg2){
+                const E=Math.exp(-q2/sg2), k1=-2*E*H/sg2, k2=-2*E/RB2, b=d._mixB;
+                const gx=k1*qx+k2*px, gy=k1*qy+k2*py, gz=k1*qz+k2*pz;
+                vx+=d.rollA*(gy*b.z-gz*b.y);
+                vy+=d.rollA*(gz*b.x-gx*b.z);
+                vz+=d.rollA*(gx*b.y-gy*b.x);
+              }
+            }
+          }
+          // 속도가 정확히 0이면 다음 중간점과 나머지 적분 결과도 같다.
+          if(vx===0&&vy===0&&vz===0){ i=steps; break; }
+          if(pass===0){ px=x+vx*(0.5*hs); py=y+vy*(0.5*hs); pz=z+vz*(0.5*hs); }
+          else{ x+=vx*hs; y+=vy*hs; z+=vz*hs; }
+        }
       }
+      const ox=rest.x,oy=rest.y,oz=rest.z;
+      rest.set(x,y,z);
       const r2=rest.lengthSq(); if(r2>rmax*rmax) rest.multiplyScalar(rmax/Math.sqrt(r2));
-      return Math.abs(rest.x-x)+Math.abs(rest.y-y)+Math.abs(rest.z-z)>1e-8;
+      return Math.abs(rest.x-ox)+Math.abs(rest.y-oy)+Math.abs(rest.z-oz)>1e-8;
     };
 
     let moved=false;
@@ -820,7 +843,7 @@ export class BappuBall{
       if(transport(sh.rest,1.1)) moved=true;
     if(this.goo.transport(flows,transport)) moved=true;
 
-    const p=this._mv[3];
+    const p=this._crumbFlowPoint;
     for(let i=0;i<this.crumbN;i++){
       const j=i*3;
       p.set(this.crumbRest[j],this.crumbRest[j+1],this.crumbRest[j+2]);
@@ -908,7 +931,7 @@ export class BappuBall{
   updateRoaches(){
     const m=this._m[0];
     for(const r of this.roaches){
-      if(!r.used)continue;
+      if(!r.used||r.stage===4)continue;
       this.rootMatrix(r,r.anchorMat);
       for(let slot=0;slot<SLOTS;slot++){
         if(r.state[slot]!==0) continue;
@@ -919,7 +942,7 @@ export class BappuBall{
   }
   updateAntennae(){
     const m=this._m[0]; let any=false;
-    for(const r of this.roaches){ if(!r.used||!r.alive)continue; for(let slot=SLOT_BODY+SLOT_LEG;slot<SLOTS;slot++){ if(r.state[slot]!==0)continue; this.pieceMatrix(r,slot,m); this.meshes[NP-1].setMatrixAt(r.i*6+slot-SLOT_BODY-SLOT_LEG,m); any=true; } }
+    for(const r of this.roaches){ if(!r.used||!r.alive)continue; for(let slot=SLOT_BODY+SLOT_LEG;slot<SLOTS;slot++){ if(r.state[slot]!==0)continue; this.pieceMatrix(r,slot,m); this.meshes[NP-1].setMatrixAt(this.drawSlots[r.i][slot][1],m); any=true; } }
     if(any) this.meshes[NP-1].instanceMatrix.needsUpdate=true;
   }
   updateCrumbs(){

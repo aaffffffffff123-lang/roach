@@ -1,7 +1,7 @@
 import { tr, language } from './i18n.js';
 // slime-mode.js — 1라운드 「슬라임」 아이템과 바뿌볼 화면 연결 (index.html에서 불러 쓴다)
 // 족집게와 같은 방식: 게임 창의 three.js로 공을 만들어 게임 장면에 넣고, 입력은 게임 Input 앞에서 가로챈다.
-import {BappuBall,extractRoachGeos,bakeRoachPose,ROACH_COUNT,FLOOR} from './bappu-ball.js';
+import {BappuBall,extractRoachGeos,bakeRoachPose,ROACH_COUNT,FLOOR} from './bappu-ball.js?v=20261218';
 import {Tally} from './tally.js';
 
 const R=0.25;                    // 공 반지름(게임 단위). 바퀴 길이 0.148의 3.4배 → 지름 12cm쯤
@@ -141,7 +141,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
   }
 
   const labApi=()=>{ try{return frame.contentWindow?.SlimeLab||null;}catch(err){return null;} };
-  function preloadLab(){ if(labState!=='none')return; labState='loading'; frame.src='slime-lab.html?embed=1'; }
+  function preloadLab(){ if(labState!=='none')return; labState='loading'; frame.src='slime-lab.html?embed=1&v=20261218'; }
   function enterLab(){
     const L=labApi();
     if(!L) return;
@@ -152,7 +152,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
           ?{roaches:roachPayload}
           :(roachPayload||{});
 
-        L.enter({geos:env?geos:null,...payload});
+        L.enter({geos:env?geos:null,audioRate:env?.GSFX?.ctx?.sampleRate,...payload});
         labEntered=true;
 
         onEnter?.({
@@ -190,7 +190,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
     if(env){ const {G}=env; G.sleep=false; G.paused=pausedBefore; G.r1.touch?.(); G.input.reset?.(); }
     setTimeout(()=>{closeBusy=false;},160);
   }
-  function showCard(){ if(cardOpen||!env)return; cardOpen=true; const {G}=env; cardPaused=!!G.paused; G.paused=true; G.r1.cancel?.(); G.input.reset?.(); card.classList.add('show'); card.setAttribute('aria-hidden','false'); sfx.fanfare(); }
+  function showCard(){ if(cardOpen||!env)return; cardOpen=true; const {G}=env; cardPaused=!!G.paused; G.paused=true; G.r1.cancel?.(); G.input.reset?.(); card.classList.add('show'); card.setAttribute('aria-hidden','false'); sfx.fanfare(); labApi()?.warm?.(env.GSFX?.ctx?.sampleRate); }
   function hideCard(){ if(!cardOpen)return; cardOpen=false; card.classList.remove('show'); card.setAttribute('aria-hidden','true'); if(env){ env.G.paused=cardPaused; } }
 
   // ───────── 게임 쪽 칸 ─────────
@@ -372,6 +372,10 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
     c.g.visible=false; G.r1.grp.remove(c.g);
     ball.anchorUsed[c.anchor]=0; ball.attach(c.idx,c.anchor,c.spin,pose);
     count++; updateSlot();
+    // 완성 화면을 바로 넘겨도 첫 손동작 전에 준비될 수 있게 남은 수집 시간도 쓴다.
+    if(count===Math.ceil(ROACH_COUNT*0.8)&&window.requestIdleCallback){
+      requestIdleCallback(()=>{if(!complete&&count)labApi()?.warm?.(env.GSFX?.ctx?.sampleRate);});
+    }
     if(count>=ROACH_COUNT&&!complete){ complete=true; Tally.add('bappu'); updateSlot(); buildPayload(); }   // 바뿌볼 하나 완성 = 누적 한 개
   }
   function finishAllCaps(){ for(let i=caps.length-1;i>=0;i--)finishCap(caps[i],i); }

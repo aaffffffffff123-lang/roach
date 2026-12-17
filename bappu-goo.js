@@ -45,7 +45,6 @@ export class GooLayer{
     this.blobs=[];
     this.dissolved=0;              // 녹아든 진물 부피
     this.grime=0;                  // 갈려서 색만 남은 조각의 양
-    this._zero=new ball.T.Matrix4().makeScale(0,0,0);
     this.volRef=ball.count*3*2.0e-4*0.42; // 이만큼 녹으면 색이 꽤 탁해진다 (전체 진물의 ~40%)
      this.haze=0; this.tint=0; this.dye=0; this.dyeShown=0;      // 화면에 반영 중인 값 (부드럽게 따라감)
     this.gooDirty=false;
@@ -221,7 +220,12 @@ export class GooLayer{
   grindFrag(r,slot,f){
     const B=this.ball;
     r.state[slot]=2; r.frag[slot]=null;
-    const [mi,ii]=B.instanceSlot(r,slot); B.meshes[mi].setMatrixAt(ii,this._zero); B.meshes[mi].instanceMatrix.needsUpdate=true;
+    if(B.rebuildDrawSlots) B.slotsDirty=true;
+    else{ // 이전 bappu-ball.js가 캐시에 남아 있으면 그 버전의 고정 슬롯을 비운다.
+      const [mi,ii]=B.instanceSlot(r,slot);
+      this._zero??=new B.T.Matrix4().makeScale(0,0,0);
+      B.meshes[mi].setMatrixAt(ii,this._zero); B.meshes[mi].instanceMatrix.needsUpdate=true;
+    }
     if(slot<6){ this.addShards(f.rest,3); this.addCrumbs(f.rest,3); this.grime+=3; if(slot<2) this.spawnAt(f.rest,0.045,0.07,0.028,0.038); }  // 배 조각엔 진물이 더 들어 있다
     else if(slot<10){ this.addShards(f.rest,1); this.addCrumbs(f.rest,2); this.grime+=1; }
     else { this.addCrumbs(f.rest,2); this.grime+=0.5; }
@@ -426,10 +430,14 @@ export class GooLayer{
     const pr=this.present; pr.fill(0);
     const res=this.residue, nv=this._tmp[7];
     const PI=Math.PI;
+    // 위도별 경도 간격은 고정이다. 극점의 기존 중복 누적 순서도 유지한다.
+    const lat=this._lat||(this._lat=Array.from({length:hs+1},(_,i)=>Math.sin(i/hs*PI)));
     for(const b of this.blobs){
       const r=b.rest.length(); if(r<0.60) continue;
       const near=sstep(0.62,0.86,r);
       const a0=0.05+1.1*b.rad;
+      const minDot=Math.cos(Math.min(PI,a0*1.6))-1e-12;
+      const dy=Math.ceil(a0/PI*hs)+1;
       const smear=b.smear||0; b.smear=0;
       const samples=b.len>0.07?3:1;
       for(let si=0;si<samples;si++){
@@ -437,15 +445,15 @@ export class GooLayer{
         nv.copy(b.rest).addScaledVector(b.axis,off); const rr=nv.length(); if(rr<1e-5) continue; nv.multiplyScalar(1/rr);
         const th=Math.acos(clamp(nv.y,-1,1)), fy=th/PI*hs;
         let u=Math.atan2(nv.z,-nv.x)/(2*PI); u=((u%1)+1)%1; const fx=u*ws;
-        const dy=Math.ceil(a0/PI*hs)+1;
         const iy0=Math.max(0,Math.round(fy)-dy), iy1=Math.min(hs,Math.round(fy)+dy);
         for(let iy=iy0;iy<=iy1;iy++){
-          const st=Math.sin(iy/hs*PI);
+          const st=lat[iy];
           const dx=st<0.06?ws:Math.min(ws>>1,Math.ceil(a0/(2*PI*st)*ws)+1);
           const cx=Math.round(fx);
           for(let j=-dx;j<=dx;j++){
             const ix=((cx+j)%ws+ws)%ws, vi=iy*W+ix;
             const c=base[vi*3]*nv.x+base[vi*3+1]*nv.y+base[vi*3+2]*nv.z;
+            if(c<minDot)continue;
             const ang=Math.acos(clamp(c,-1,1)); if(ang>a0*1.6) continue;
             const w=Math.exp(-(ang*ang)/(a0*a0)*1.6)*near;
             if(w*0.35>pr[vi]) pr[vi]=w*0.35;
