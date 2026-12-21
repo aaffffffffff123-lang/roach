@@ -151,6 +151,14 @@ body.deco #empty,body.edit #empty{display:none}
   body.deco #deco{transform:translateX(0)}
   .thumbs{grid-template-columns:repeat(6,1fr)}
 }
+@supports not (inset: 0) {
+  #gl, #vig, #labels, #talk, #photo, #flash {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  #err {
+    top: auto; right: 16px; bottom: calc(18px + var(--sb)); left: 16px;
+  }
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>

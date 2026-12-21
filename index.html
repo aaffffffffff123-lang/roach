@@ -42,6 +42,21 @@ iframe{display:block;width:100%;height:100%;border:0;background:#efe8dc}
 @keyframes spin{to{transform:rotate(360deg)}}
 #error{position:fixed;z-index:50;inset:auto 16px calc(18px + env(safe-area-inset-bottom));display:none;padding:12px 15px;border-radius:14px;background:rgba(83,25,18,.94);color:#f8f0dc;font:700 13px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;text-align:center}
 #error.show{display:block}
+@supports not (inset: 0) {
+  #gameFrame,
+  #labLayer,
+  #labFrame,
+  #boot,
+  #intro,
+  #languageSelect,
+  #mail,
+  #careLayer, #careFrame, #cutLayer, #cutFrame, #petLayer, #petFrame, #petName, #slimeLayer, #slimeFrame, #slimeDone {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  #error {
+    top: auto; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); left: 16px;
+  }
+}
 </style>
 </head>
 <body>

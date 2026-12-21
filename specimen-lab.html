@@ -48,6 +48,11 @@ button{font:inherit;border:0;color:inherit;-webkit-tap-highlight-color:transpare
 .card{width:min(570px,94vw);padding:25px 23px 21px;border-radius:25px;background:var(--ivory2);box-shadow:0 4px 0 #9b7648,0 24px 80px rgba(0,0,0,.48);text-align:center}.card h1{margin:0;font-family:var(--serif);font-size:34px;letter-spacing:-.055em}.card p{margin:15px auto 18px;max-width:470px;color:var(--ink2);font-size:13px;line-height:1.75;word-break:keep-all}.card button{padding:13px 22px;border-radius:999px;background:var(--ink);color:var(--ivory);font-weight:900;box-shadow:0 3px 0 #090504}
 @media(max-width:720px){.tool{min-width:57px;height:45px;font-size:10px}#hint{max-width:62vw;bottom:calc(70px + env(safe-area-inset-bottom))}#side{bottom:calc(69px + env(safe-area-inset-bottom))}.action{padding:8px 11px;font-size:10px}}
 @media(max-height:600px){.tool{height:41px}#toolbar{bottom:calc(6px + env(safe-area-inset-bottom))}#side,#hint{bottom:calc(58px + env(safe-area-inset-bottom))}}
+@supports not (inset: 0) {
+  #specimenLabRoot, #gl, #ui, #intro {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>

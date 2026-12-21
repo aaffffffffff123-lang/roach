@@ -51,6 +51,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#efe6d6;tou
 @keyframes tSlap{0%{transform:scale(1.9) rotate(-16deg);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}
 @media(max-width:400px){.tool{min-width:58px;height:46px;font-size:12px}}
 @media(max-height:560px){.tool{height:42px}#toolbar{bottom:calc(6px + env(safe-area-inset-bottom))}#viewHome{bottom:calc(62px + env(safe-area-inset-bottom))}}
+@supports not (inset: 0) {
+  #gl, #say, #title {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  #err {
+    top: auto; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); left: 16px;
+  }
+}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>

@@ -169,6 +169,14 @@ button{font-family:inherit;color:inherit;border:0;background:none;padding:0;marg
 html:lang(en) .slot{font-size:12px}
 html:lang(en) .rbtn{font-size:16px}
 html:lang(en) #eggbar{max-width:94vw;text-align:center;white-space:normal}
+@supports not (inset: 0) {
+  #gl, #ui, #r1ui, #r2ui, #vig, #tox, #deathfx, #fade, #endtext, #rank {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  #egg::before, #dash::after {
+    top: -9px; right: -9px; bottom: -9px; left: -9px;
+  }
+}
 </style>
 </head>
 <body>
