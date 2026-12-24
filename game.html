@@ -979,16 +979,17 @@ class AudioFX{
   // 도구를 고르거나 먹이를 놓으면 그 도구의 콤보 15단계를 떠 둔다. 알에서 깬 새끼들(작은 소리)도 떼로 잡으니 함께 뜬다.
   prepareKill(weapon){
     const fire=weapon==='flame';
-    this.prepare(weapon,()=>{ for(let step=14;step>=0;step--) this.killTake(weapon,step,fire?0.6:1); this.killTake(weapon,0,fire?0.24:0.32,4); });
+    // 떼를 잡으면 절반이 마지막 단계(14)라 그것부터, 그다음은 한 마리씩 잡을 때 먼저 쓰는 0단계부터
+    this.prepare(weapon,()=>{ for(let i=0;i<15;i++) this.killTake(weapon,(i+14)%15,fire?0.6:1); this.killTake(weapon,0,fire?0.24:0.32,4); });
   }
   // 2라운드에서 사람이 도구를 들면 그 도구로 동료가 눌리는 소리를 떠 둔다.
   prepareCrush(weapon){ this.prepare(weapon,()=>{ for(let i=0;i<10;i++) this.crushTake(weapon,0.65*2**(i/4)-0.65); }); }
-  // 지금 쓸 도구부터, 단계마다 한 벌씩 먼저 뜬다.
+  // 지금 쓸 도구부터, 단계마다 한 벌씩 먼저 뜬다. 떼로 잡을 때 되풀이되는 소리(n이 큰 것)는 두 벌이 먼저 있어야 한다.
   prepare(weapon,ask){
     if(!this.ctx||this._tapeOff) return;
     ask();
-    const mine=c=>c.key.startsWith(weapon+'|')?0:1;
-    this._takeJobs.sort((a,b)=>mine(a[0])-mine(b[0])||a[1]-b[1]);
+    const mine=c=>c.key.startsWith(weapon+'|')?0:1, turn=([c,v])=>c.n>2&&v<2?0:v;
+    this._takeJobs.sort((a,b)=>mine(a[0])-mine(b[0])||turn(a)-turn(b));
     this.tapeNext();
   }
   // ── 바퀴가 눌려 죽는 소리. 1라운드와 2라운드가 같은 소리다. ──
