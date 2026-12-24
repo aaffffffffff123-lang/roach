@@ -1,4 +1,5 @@
 import { tr } from './i18n.js';
+import { openFrame } from './frame-retry.js';
 // care-mode.js — 1라운드 「구급상자」: 바닥에 깔린 바퀴벌레 시체를 족집게로 집어 와 간병 화면(care-room.html)에 눕힌다 (index.html에서 불러 쓴다)
 // 시체 모양(짜부된 몸통·진물·다리 여섯 개 자리)은 게임이 바닥에 깔아 둔 그대로 넘긴다.
 // 집어 간 시체는 바닥에서 없어지고 돌아오지 않는다. 바닥에 밴 진물 자국은 그대로 남는다.
@@ -48,7 +49,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
   });
   const room=()=>{ try{ return frame.contentWindow?.CareRoom||null; }catch(err){ return null; } };
   // 처음 구급상자를 고를 때 한 번만 불러 두고 재운다 (집을 때마다 불러오면 로딩 공백이 생긴다)
-  function preload(){ if(roomState!=='none') return; roomState='loading'; frame.src='care-room.html?embed=1'; }
+  function preload(){ if(roomState!=='none') return; roomState='loading'; openFrame(frame,'care-room.html?embed=1',()=>roomState==='ready',()=>{ roomState='none'; }); }
 
   // ───────── 소리 (게임 효과음 엔진을 빌려 쓴다) ─────────
   const sfx={
@@ -194,7 +195,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
       if(roomState==='ready'&&!isBlocked()) finishCapture();
       else{
         pendingOpen=true;
-        if(t>CAP_LIFT+10){                            // 10초가 지나도 간병 화면을 못 열면 시체를 내려놓고 다음에 다시 불러온다
+        if(t>CAP_LIFT+10){                            // 10초가 지나도 간병 화면이 안 뜨면 시체를 내려놓는다. 간병 화면은 계속 불러오고 있다
           dropBack(); G().ui.hint?.(tr('간병 화면을 열지 못했습니다. 잠시 뒤 다시 해 보세요.'),2.2,0,true);
         }
       }
@@ -203,7 +204,7 @@ export function createCareMode({gameFrame,isBlocked=()=>false,onEnter=null}){
   const G=()=>env.G;
   // 열지 못했을 때: 들고 있던 시체를 원래 자리에 다시 깐다
   function dropBack(){
-    const c=cap; if(!c) return; cap=null; pendingOpen=false; roomState='none'; frame.removeAttribute('src');
+    const c=cap; if(!c) return; cap=null; pendingOpen=false;
     env.G.r1.grp.remove(c.carry); rig.visible=false; rig.userData.setGrip(0);
     try{ env.G.corpses.add(c.x,c.z,c.h,c.c.mode); }catch(err){}
   }

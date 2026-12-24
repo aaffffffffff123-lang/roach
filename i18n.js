@@ -41,7 +41,16 @@ if (doc) {
   doc.documentElement.lang = language;
   doc.documentElement.dataset.roachLanguage = language;
 }
-const messages = language === 'ko' ? {} : (await import(`./locales/${language}.js`)).default;
+// One lost download must not leave the whole page dead. Try again, then fall back to the Korean the page already has.
+// A failed module stays failed under the same address, so each retry changes the query.
+async function loadMessages() {
+  for (let i = 0; ; i++) {
+    try { return (await import(`./locales/${language}.js${i ? `?again=${i}` : ''}`)).default; }
+    catch (err) { if (i > 2) { console.warn(err); return {}; } }
+    await new Promise(next => setTimeout(next, 700 * 2 ** i));
+  }
+}
+const messages = language === 'ko' ? {} : await loadMessages();
 
 // Author Korean copy at the point of use. Placeholders let each language order its arguments.
 export function tr(source, ...values) {

@@ -5,6 +5,7 @@ import { tr } from './i18n.js';
 // 족집게·슬라임과 같은 방식: 게임 창의 three.js로 컵을 만들어 게임 장면에 넣고, 입력은 게임 Input 앞에서 가로챈다.
 
 import { TANK_KEY, CAP, readTank, admitResident } from './bamung-store.js';
+import { openFrame } from './frame-retry.js';
 const NAME_MAX=8;
 const CUP_R=0.15;                // 컵 입구 반지름 (바퀴 길이 0.13의 두 배 남짓)
 const CUP_H=0.2;
@@ -100,7 +101,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
   function tell(msg){ try{ frame.contentWindow?.postMessage(msg,location.origin); }catch(err){} }
 
   const tankApi=()=>{ try{ return frame.contentWindow?.Bamung||null; }catch(err){ return null; } };
-  function preloadTank(){ if(tankState!=='none') return; tankState='loading'; frame.src='bamung.html?embed=1&v=tank2'; }
+  function preloadTank(){ if(tankState!=='none') return; tankState='loading'; openFrame(frame,'bamung.html?embed=1&v=tank2',()=>tankState==='ready',()=>{ tankState='none'; if(tankOpen) preloadTank(); }); }
   function enterTank(){
     const L=tankApi(); if(!L||!tankOpen||!pendingEnter) return;
     const a=pendingArrive; pendingArrive=null; pendingEnter=false;

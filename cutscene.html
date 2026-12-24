@@ -6,6 +6,15 @@
 (function(){var k=/[?&](me|region)=/.test(location.search);
 try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
 document.write('<script src="/arcade/region.js"'+(k?'':' async')+'><\/script>')})();</script>
+<script>/* 시작에 필요한 파일을 하나라도 못 받으면 눌러도 반응 없는 화면에 멈춘다. 그 파일을 다시 받은 뒤 알아서 다시 연다 (세 번까지). */
+(function(){var k='reopen:'+location.pathname,on=false;
+window.reopenPage=function(src){if(on)return true;
+try{var a=(sessionStorage.getItem(k)||'0 0').split(' '),n=Date.now()-a[1]<120000?+a[0]:0;if(n>2)return false;sessionStorage.setItem(k,n+1+' '+Date.now())}catch(e){return false}
+var i=0;function go(){location.reload()}
+function get(){fetch(src,{cache:'reload'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(go,function(){++i<6?setTimeout(get,1000*i):go()})}
+setTimeout(function(){if(src&&window.fetch){get();setTimeout(go,40000)}else go()},800*(n+1));return on=true};
+addEventListener('error',function(e){var s=e.target;
+if(s&&s.tagName==='SCRIPT'&&document.readyState!=='complete'&&s.async===s.hasAttribute('async')&&(!s.src||s.src.indexOf(location.origin+'/')===0&&s.src.indexOf('/arcade/')<0)&&reopenPage(s.src))e.stopPropagation()},true)})();</script>
 <meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script>
@@ -729,7 +738,8 @@ try{ renderer.compile(scene,camera); }catch(e){}
 render(0.016);
 const ready=()=>{ canvas.classList.add('on'); render(0.016); if(EMBED) post({type:'cut-ready'}); else play(); };
 // 한글 글꼴은 글자 묶음별로 나눠 받으므로 대사에 나오는 글자를 다 받아 둔다 (안 그러면 첫 말풍선 몇 글자만 다른 글꼴로 나온다)
-(document.fonts?.load?document.fonts.load('700 20px Gaegu',LINES.join('')).catch(()=>{}):Promise.resolve()).then(ready);
+// 글꼴 서버가 대답이 없을 때 대화 창이 영영 안 뜨지 않게 3초까지만 기다린다
+Promise.race([document.fonts?.load?document.fonts.load('700 20px Gaegu',LINES.join('')).catch(()=>{}):Promise.resolve(),new Promise(r=>setTimeout(r,3000))]).then(ready);
 </script>
 </body>
 </html>

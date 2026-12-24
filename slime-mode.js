@@ -3,6 +3,7 @@ import { tr, language } from './i18n.js';
 // 족집게와 같은 방식: 게임 창의 three.js로 공을 만들어 게임 장면에 넣고, 입력은 게임 Input 앞에서 가로챈다.
 import {BappuBall,extractRoachGeos,bakeRoachPose,ROACH_COUNT,FLOOR} from './bappu-ball.js?v=20261218';
 import {Tally} from './tally.js';
+import {openFrame} from './frame-retry.js';
 
 const R=0.25;                    // 공 반지름(게임 단위). 바퀴 길이 0.148의 3.4배 → 지름 12cm쯤
 const CONTACT=0.62;              // 바닥에 닿는 면 반지름 (R 배수)
@@ -141,7 +142,7 @@ export function createSlimeMode({gameFrame,onEnter=null,isBlocked=()=>false}){
   }
 
   const labApi=()=>{ try{return frame.contentWindow?.SlimeLab||null;}catch(err){return null;} };
-  function preloadLab(){ if(labState!=='none')return; labState='loading'; frame.src='slime-lab.html?embed=1&v=20261218'; }
+  function preloadLab(){ if(labState!=='none')return; labState='loading'; openFrame(frame,'slime-lab.html?embed=1&v=20261218',()=>labState==='ready',()=>{ labState='none'; if(labOpen) preloadLab(); }); }
   function enterLab(){
     const L=labApi();
     if(!L) return;
