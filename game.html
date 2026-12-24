@@ -785,6 +785,8 @@ class AudioFX{
     this._scheduled=false;
     this._panQueue=[];
     this._panTimer=null;
+    this._takes=new Map();this._takeJobs=[];this._taping=false; // 미리 녹음해 둔 소리
+    this._tapeOff=!(window.OfflineAudioContext||window.webkitOfflineAudioContext);
   }
   makeVoice(kind){
     const c=this.ctx, g=c.createGain(), p=c.createStereoPanner();
@@ -801,8 +803,9 @@ class AudioFX{
   }
   // 먹이로 모으는 동안 미리 준비한다. 소리를 미리 정하지 않고 실제 타격의 위치·콤보·시각을 쓴다.
   warmVoices(crowd=false){
-    // 프라이팬 한 마리당 최대 잡음 11개, 발진기 4개. 연타 여유를 포함해 30마리분.
-    if(crowd){ this._target[0]=330;this._target[2]=120; }
+    // 무리를 잡을 소리는 미리 녹음해 둔다. 녹음을 못 하는 브라우저에서만 30마리분 회로를 만들어 둔다.
+    // 프라이팬 한 마리당 최대 잡음 11개, 발진기 4개. 연타 여유 포함.
+    if(crowd){ if(this._tapeOff){this._target[0]=330;this._target[2]=120;} else this.prepareKill('pan'); }
     if(this._scheduled||!this.ctx||this._noWarm||document.hidden)return;
     this._scheduled=true;
     const fill=deadline=>{
@@ -907,10 +910,92 @@ class AudioFX{
     }
     if(q.length)this._panTimer=setTimeout(()=>this.flushPan(),6);
   }
+  // ── 미리 녹음 ──
+  // 프라이팬으로 서른 마리를 한 번에 잡으면 음원 400개를 한꺼번에 계산하느라 느린 폰에서 소리가 끊겼다.
+  // 그래서 한 마리 소리를 아래 kill·npcCrush 그대로 화면 뒤에서 한 번씩 돌려 파형으로 떠 놓고, 잡을 때는 마리마다 그 파형 하나만 튼다.
+  // 콤보마다 높이와 세기가 달라서 콤보별로 뜨고, 잡을 때마다 조금씩 다른 소리라 여러 벌(n) 떠서 섞어 쓴다.
+  // 아직 덜 떴거나 녹음을 못 하는 브라우저에서는 전처럼 그 자리에서 만든다.
+  takeOf(key,n,sec,make){
+    let c=this._takes.get(key);
+    if(!c){
+      c={key,n,sec,make,list:[],last:-1,used:0};
+      this._takes.set(key,c);
+      for(let v=0;v<n;v++) this._takeJobs.push([c,v]);
+      // 오래 안 쓴 것부터 버려서 녹음이 메모리 20MB 안팎을 넘지 않게 한다.
+      let total=0; for(const x of this._takes.values()) total+=x.n*x.sec;
+      while(total>110){
+        let old=null; for(const x of this._takes.values()) if(x!==c&&x.list.length===x.n&&(!old||x.used<old.used)) old=x;
+        if(!old) break;
+        this._takes.delete(old.key); total-=old.n*old.sec;
+      }
+    }
+    c.used=performance.now();
+    return c;
+  }
+  tapeNext(){
+    if(this._taping||this._tapeOff||!this.ctx||!this._takeJobs.length) return;
+    this._taping=true;
+    const work=()=>{
+      const [c]=this._takeJobs.shift();
+      const fail=()=>{ this._tapeOff=true; this._takes.clear(); this._takeJobs.length=0; };
+      try{
+        const C=window.OfflineAudioContext||window.webkitOfflineAudioContext, rate=this.ctx.sampleRate;
+        const rec=new C(1,Math.ceil(c.sec*rate),rate);
+        const mix=Object.create(this); mix.ctx=rec; mix.master=rec.destination; mix._tapeOff=true; mix.takeVoice=this.makeVoice;
+        c.make(mix);
+        rec.oncomplete=e=>{
+          this._taping=false;
+          if(this._tapeOff) return;
+          if(this._takes.get(c.key)===c) c.list.push(e.renderedBuffer);
+          this.tapeNext();
+        };
+        const p=rec.startRendering(); if(p&&p.catch) p.catch(fail);
+      }catch{ fail(); }
+    };
+    if(window.requestIdleCallback) requestIdleCallback(work,{timeout:40}); else setTimeout(work,24);
+  }
+  // 떠 놓은 것이 있으면 틀고 true. 똑같은 소리가 잇달아 나지 않게 바로 앞에 튼 벌은 피하고, 한 벌뿐이면 한 번만 쓴다.
+  playTake(c,gain,delay,pan,rate=1){
+    this.tapeNext();
+    const m=c.list.length; if(!m||(m===1&&c.last===0)) return false;
+    let i=Math.floor(Math.random()*(c.last<0?m:m-1)); if(c.last>=0&&i>=c.last) i++;
+    c.last=i;
+    const a=this.ctx, s=a.createBufferSource(), g=a.createGain(), p=a.createStereoPanner();
+    // 한 줄로 뜨면서 가운데 위치만큼(1/√2) 작아진 크기를 되돌린다
+    s.buffer=c.list[i]; s.playbackRate.value=rate; g.gain.value=gain*Math.SQRT2; p.pan.value=clamp(pan,-1,1);
+    s.connect(g); g.connect(p); p.connect(this.master); s.start(a.currentTime+delay);
+    return true;
+  }
+  // 세기(mult)는 1.5dB 칸으로 나눠 뜨고, 남는 차이는 틀 때 크기로 맞춘다.
+  killTake(weapon,step,mult,n=step===14?6:2){
+    const level=Math.round(Math.log2(mult)*4), base=2**(level/4);
+    return [this.takeOf(`${weapon}|${step}|${level}`,n,weapon==='pan'?0.38:weapon==='tissue'?0.28:0.25,m=>m.kill(weapon,step,base)),mult/base];
+  }
+  // 2라운드에서 듣는 소리는 거리마다 다르다. 1.5dB 칸으로 나눠 뜨고, 2.4m보다 멀면 작아지기만 하므로 한 칸이다.
+  crushTake(weapon,dist){
+    const loud=d=>clamp(0.42/(0.65+d),0.025,0.42), i=Math.min(9,Math.round(Math.log2((0.65+dist)/0.65)*4)), near=0.65*2**(i/4)-0.65;
+    return [this.takeOf(`${weapon}|거리${i}`,2,0.48,m=>m.npcCrush(near,0,weapon)),loud(dist)/loud(near)];
+  }
+  // 도구를 고르거나 먹이를 놓으면 그 도구의 콤보 15단계를 떠 둔다. 알에서 깬 새끼들(작은 소리)도 떼로 잡으니 함께 뜬다.
+  prepareKill(weapon){
+    const fire=weapon==='flame';
+    this.prepare(weapon,()=>{ for(let step=14;step>=0;step--) this.killTake(weapon,step,fire?0.6:1); this.killTake(weapon,0,fire?0.24:0.32,4); });
+  }
+  // 2라운드에서 사람이 도구를 들면 그 도구로 동료가 눌리는 소리를 떠 둔다.
+  prepareCrush(weapon){ this.prepare(weapon,()=>{ for(let i=0;i<10;i++) this.crushTake(weapon,0.65*2**(i/4)-0.65); }); }
+  // 지금 쓸 도구부터, 단계마다 한 벌씩 먼저 뜬다.
+  prepare(weapon,ask){
+    if(!this.ctx||this._tapeOff) return;
+    ask();
+    const mine=c=>c.key.startsWith(weapon+'|')?0:1;
+    this._takeJobs.sort((a,b)=>mine(a[0])-mine(b[0])||a[1]-b[1]);
+    this.tapeNext();
+  }
   // ── 바퀴가 눌려 죽는 소리. 1라운드와 2라운드가 같은 소리다. ──
   // bright: 1이면 위에서 내려다보며 듣는 소리(파작·바삭), 낮을수록 바닥에서 가까이 듣는 소리(고역이 눌리고 저역이 남는다)
   kill(weapon,combo=0,mult=1,delay=0,pan=0,bright=1){
     if(!this.ctx) return;
+    if(bright===1&&!this._tapeOff){ const [c,rest]=this.killTake(weapon,Math.min(combo,14),mult); if(this.playTake(c,rest,delay,pan)) return; }
     const p=1+Math.min(combo,14)*0.045, g=mult*(0.75+Math.min(combo,14)*0.03);
     const hi=(weapon==='tissue'?0.45:1)*bright;              // 고역 성분
     const bp=f=>f*(0.3+0.7*bright);                          // 밝기에 따라 대역이 내려간다
@@ -952,11 +1037,10 @@ class AudioFX{
   footstep(dist,pan=0){ if(!this.ctx) return; const g=clamp(1.4/(0.45+dist),0.06,1.15); this.tone({dur:0.32,gain:0.95*g,freq:58,freqEnd:22,pan}); this.tone({t:0.01,dur:0.11,gain:0.3*g,freq:125,freqEnd:48,type:'triangle',pan}); this.noise({dur:0.07,gain:0.45*g,freq:280,q:0.8,type:'lowpass',freqEnd:90,pan}); if(dist<1.2) this.noise({t:0.03,dur:0.18,gain:0.12*g,freq:900,q:6,freqEnd:600,pan}); }
   // 동료가 눌리는 소리 = 1라운드의 그 소리 + 바닥에서 듣는 저역·뼈
   npcCrush(dist,pan=0,weapon='hand'){ if(!this.ctx) return;
-   
-   const g=clamp(0.42/(0.65+dist),0.025,0.42),
+    // 여럿이 같은 순간에 눌리면 같은 벌이 겹쳐 커지므로 빠르기를 ±1% 흔든다
+    if(!this._tapeOff){ const [c,rest]=this.crushTake(weapon,dist); if(this.playTake(c,rest,0,pan,0.99+Math.random()*0.02)) return; }
+    const g=clamp(0.42/(0.65+dist),0.025,0.42),
       bright=clamp(0.28+dist*0.34,0.28,1);
-
-
     this.kill(weapon,0,g,0,pan,bright);
     this.tone({dur:0.26,gain:0.7*g,freq:62,freqEnd:26,pan});
     const n=3+Math.floor(Math.random()*3); for(let i=0;i<n;i++){ const t=0.02+i*(0.05+Math.random()*0.035); this.tone({t,dur:0.03,gain:0.5*g,freq:230+Math.random()*200,freqEnd:80,type:'square',pan}); this.noise({t,dur:0.022,gain:0.3*g,freq:1400+Math.random()*900,q:1.6,pan}); }
@@ -2392,7 +2476,7 @@ class Round1{
   this.grp.remove(b);
   b.userData.food?.dispose();
 } this.baitMeshes.length=0; this.baits.length=0; for(const k in this.itemMeshes) this.itemMeshes[k].visible=false; this.puffs.clear(); this.splat.hideAll(); this.G.ui.setKills(null); }
-  selectItem(k){ if(k==='pan')SFX.warmVoices(true); if(this.hold) this.stopHold(); this.item=k; this.G.ui.selectSlot(k); this.touch(); }
+  selectItem(k){ if(k==='pan')SFX.warmVoices(true); else if(ITEMS[k]&&!ITEMS[k].bait&&k!=='spray')SFX.prepareKill(k); if(this.hold) this.stopHold(); this.item=k; this.G.ui.selectSlot(k); this.touch(); }
   level(){ return clamp(this.kills/80,0,1); }
   touch(){ this.lastAction=this.time; }
   inView(x,z,m=0){ const V=this.G.view; return Math.abs(x-this.cam.x)<V.w/2+m&&Math.abs(z-this.cam.z)<V.h/2+m; }
@@ -3414,7 +3498,7 @@ this.G.room.blanket.visible=true;
     const H=this.human, w=this.weapons[this.gen];
     const A=this.ai={state:'sleep',wake:0,stirred:false,autoWake:rand(7,10),genT:0,t:0,x:BEDSIDE.x,z:BEDSIDE.z,h:Math.PI,spd:0,path:null,wp:0,target:null,prey:null,lastSeen:null,searched:{},searchHole:null,weapon:w,W:HW[w],lightsOn:false,look:0,strike:null,rec:0,noiseT:0,footPhase:0,burstT:0,burstOn:false,sitT:0,spdMul:SPD_MUL[Math.min(this.gen,SPD_MUL.length-1)],windupAdd:this.gen<2?0.2:this.gen<4?0.12:0.05,aimErr:0.16*Math.max(0.35,1-this.gen*0.12),repathT:0,eggKnown:false,awake:false,nozzle:null};
     H.root.visible=true; H.root.position.set(1.45,0.47,-1.0); H.root.rotation.set(-Math.PI/2,0,0); H.hips.rotation.x=0; H.crouch=0; H.headPitch=0; H.headYaw=0; H.bob=0; H.strikeAnim=false; H.pose(0,0);
-    this.G.room.blanket.visible=true;
+    this.G.room.blanket.visible=true; SFX.prepareCrush(A.W.cone?'hand':w);
     if(this.weaponMesh){ H.hold.remove(this.weaponMesh); this.weaponMesh=null; } if(this.strikeMesh){ this.grp.remove(this.strikeMesh); this.strikeMesh=null; }
     if(this.vac){ this.grp.remove(this.vac); this.grp.remove(this.vacTube); this.vac=null; this.vacTube=null; }
     // 2세대부터는 사람이 이미 깨어 있다 — 불 켜진 방에서 도구를 든 채, 알이 깬 자리에서 먼 곳에 서 있다
