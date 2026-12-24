@@ -497,7 +497,11 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
 </script>
 <title>바퀴벌레 대화</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap">
+<script>
+// 글꼴 서버가 대답이 없으면 화면이 통째로 멈춘다. 3초만 기다리고 먼저 연다. 글꼴은 오는 대로 입힌다.
+setTimeout(function () { document.querySelectorAll('link.webfont').forEach(function (l) { if (!l.dataset.done) l.media = 'print'; }); }, 3000);
+</script>
+<link class="webfont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap" onload="this.dataset.done=1;if(this.media==='print')this.media='all'" onerror="this.dataset.done=1">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#efe6d2;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -511,7 +515,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#efe6d2;tou
   }
 }
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./three.module.min.js","three/addons/":"./jsm/"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
