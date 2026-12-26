@@ -164,6 +164,60 @@
   setInterval(function () { if (!webgl) look(); }, 2500); // 아이폰은 2D 게임에 GPU가 다시 켜졌다고 알려 주지 않는다
   window.__pictures = { heal: heal, flush: flush, pixels: pixels, list: function () { return all.map(function (r) { return r.deref(); }).filter(Boolean); } };
 })();</script>
+<script>/* 그래픽이 꺼졌을 때 돌아오는 길. 폰은 힘이나 메모리가 달리면 그래픽을 껐다 켠다. 한 번이면 저절로 돌아오지만, 2분 안에 두 번 꺼지면
+   브라우저가 이 페이지의 3D를 2분 동안 막아서 하얀 화면에 갇힌다. 사람이 새로고침을 누르면 바로 풀리고, 페이지가 스스로 다시 열면 안 풀린다.
+   그래서 막혔으면 그렇게 알려 주고, 그냥 두면 풀리는 대로 알아서 다시 연다. */
+(function () {
+  var KEY = 'revive:' + location.pathname, timer = 0, since = 0, blocked = false, box = null;
+  var WORDS = {
+    ko: ['화면이 멈췄습니다.\n새로고침하면 바로 열립니다.\n그냥 두면 2분 안에 저절로 열립니다.', '화면을 다시 불러와야 합니다', '다시 열기'],
+    en: ['The screen stopped.\nRefresh the page to open it right away.\nIt will also reopen by itself within 2 minutes.', 'The screen needs to be reloaded.', 'Reload'],
+    ja: ['画面が止まりました。\nページを再読み込みすると、すぐに開きます。\nそのまま待っても、2分以内に自動で開きます。', '画面を再読み込みしてください。', '再読み込み'],
+    'zh-Hans': ['画面停住了。\n刷新页面就能马上打开。\n等一会儿也行，2 分钟内会自动打开。', '请重新加载画面。', '重新加载'],
+    'zh-Hant': ['畫面停住了。\n重新整理頁面就能馬上開啟。\n等一會兒也行，2 分鐘內會自動開啟。', '請重新載入畫面。', '重新載入']
+  };
+  function words() {
+    var l = document.documentElement.lang || navigator.language || 'ko';
+    return WORDS[/^zh/i.test(l) ? (/hant|tw|hk|mo/i.test(l) ? 'zh-Hant' : 'zh-Hans') : l.slice(0, 2).toLowerCase()] || WORDS.en;
+  }
+  function can3d() { // 지금 3D를 켤 수 있나: 작은 것을 하나 만들어 보고 바로 놓는다
+    try {
+      var c = document.createElement('canvas'), g = c.getContext('webgl2') || c.getContext('webgl');
+      if (!g || g.isContextLost()) return false;
+      var x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+      return true;
+    } catch (e) { return false; }
+  }
+  function show(late) { // late: 2분이 넘어도 안 풀릴 때. 단추로 다시 열게 한다
+    if (!box) {
+      box = document.createElement('div'); box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#f4f1ea;color:#26241f;font:700 16px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;text-align:center;white-space:pre-line;touch-action:none';
+      box.innerHTML = '<p style="margin:0"></p><button type="button" style="margin:20px 0 0;padding:12px 26px;border:0;border-radius:12px;background:#26241f;color:#fff;font:inherit;cursor:pointer"></button>';
+      box.lastChild.onclick = function () { reopen(true); };
+      document.body.appendChild(box);
+    }
+    var w = words(); box.firstChild.textContent = w[late ? 1 : 0]; box.lastChild.textContent = w[2]; box.lastChild.hidden = !late;
+    box.lastChild.style.display = late ? '' : 'none';
+  }
+  function reopen(byHand) {
+    var r = {}, n; try { r = JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) {}
+    n = Date.now() - r.at < 600000 ? r.n : 0;
+    if (n > 2 && !byHand) return show(true); // 다시 열어도 자꾸 꺼지면 혼자 되풀이하지 않고 누르기를 기다린다
+    try { sessionStorage.setItem(KEY, JSON.stringify({ n: n + 1, at: Date.now() })); } catch (e) {}
+    try { top.location.reload(); } catch (e) { location.reload(); }
+  }
+  function look() {
+    timer = 0;
+    if (!document.hidden && can3d()) { if (blocked) reopen(); return; } // 막힌 적이 없으면 게임이 스스로 되살아난다
+    timer = setTimeout(look, 3000);
+    if (document.hidden) return;
+    blocked = true; show(Date.now() - since > 150000);
+  }
+  window.addEventListener('webglcontextlost', function (e) {
+    if (timer || !e.target.isConnected) return;
+    since = Date.now(); timer = setTimeout(look, 3000);
+  }, true);
+})();</script>
 <script>/* 한국에는 게임을 제공하지 않습니다. 내용은 /arcade/region.js 에 있습니다. */
 (function(){var k=/[?&](me|region)=/.test(location.search);
 try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
