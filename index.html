@@ -161,6 +161,13 @@ html #intro .box,html #mail .card,html #slimeDone .card,html #petName .card{marg
   html #mail,html #slimeDone,html #petName{padding:12px}
   html #mail .card,html #slimeDone .card,html #petName .card{zoom:.82}
 }
+/* 눕힌 폰(높이 340쯤)에서 「시작하기」가 반쯤 잘리던 것. 글이 가운데에만 있어서 모서리 단추와 겹치지 않으니 위 여백을 줄인다 */
+@media (max-height:420px) and (min-width:560px){
+  html #intro{padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  html #intro .box{line-height:1.42}
+  html #intro .tag{margin-bottom:8px}
+  html #introGo{margin-top:4px;height:42px}
+}
 </style>
 
 <div id="intro" hidden>
