@@ -749,6 +749,13 @@ button{font:inherit;border:0;color:inherit;-webkit-tap-highlight-color:transpare
 #hint{position:absolute;left:50%;bottom:calc(75px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:min(720px,70vw);padding:9px 14px;border-radius:999px;background:rgba(25,17,13,.8);color:var(--ivory);font-size:11px;font-weight:800;text-align:center;line-height:1.35;opacity:0;transition:opacity .18s;pointer-events:none;backdrop-filter:blur(7px)}#hint.show{opacity:1}
 #partLabel{position:absolute;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);padding:8px 12px;border-radius:999px;background:rgba(24,16,12,.76);color:var(--ivory);font-size:11px;font-weight:900;opacity:0;transition:opacity .12s;pointer-events:none;white-space:nowrap}#partLabel.show{opacity:1}
 #ordinal{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);padding:8px 13px;border-radius:999px;background:rgba(248,240,220,.9);color:var(--ink);font-size:12px;font-weight:900;line-height:1;box-shadow:0 1px 0 var(--line);opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}#ordinal.show{opacity:1}
+#visitor{display:none;position:absolute;top:calc(65px + env(safe-area-inset-top));left:16px;max-width:calc(100vw - 32px);padding:7px 11px;background:rgba(255,250,236,.95);border-radius:12px;box-shadow:0 2px 6px #30201720;color:#244f40;font-size:12px;font-weight:800;line-height:1.45}
+#visitor b{display:block;overflow-wrap:anywhere;font-size:14px}
+#visitor span{display:block;font-weight:600;color:#584435}
+.visiting #visitor{display:block}
+.visiting #partLabel{top:calc(126px + env(safe-area-inset-top))}
+@media(max-width:480px){#ordinal{top:calc(65px + env(safe-area-inset-top))}#partLabel{top:calc(100px + env(safe-area-inset-top))}}
+@media(max-height:480px){#visitor{left:calc(12px + env(safe-area-inset-left));max-width:34vw;font-size:10px}.visiting #partLabel{top:16px}}
 #toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) scale(.92);max-width:82vw;padding:13px 17px;border-radius:16px;background:rgba(22,14,10,.9);color:var(--ivory);font-family:var(--serif);font-size:17px;text-align:center;line-height:1.45;opacity:0;transition:opacity .15s,transform .15s;pointer-events:none}#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #intro{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgba(16,11,9,.58);backdrop-filter:blur(6px);pointer-events:auto;transition:opacity .25s}#intro.hide{opacity:0;pointer-events:none}
 .card{width:min(570px,94vw);padding:25px 23px 21px;border-radius:25px;background:var(--ivory2);box-shadow:0 4px 0 #9b7648,0 24px 80px rgba(0,0,0,.48);text-align:center}.card h1{margin:0;font-family:var(--serif);font-size:34px;letter-spacing:-.055em}.card p{margin:15px auto 18px;max-width:470px;color:var(--ink2);font-size:13px;line-height:1.75;word-break:keep-all}.card button{padding:13px 22px;border-radius:999px;background:var(--ink);color:var(--ivory);font-weight:900;box-shadow:0 3px 0 #090504}
@@ -780,6 +787,7 @@ button{font:inherit;border:0;color:inherit;-webkit-tap-highlight-color:transpare
   </div>
   <div id="hint"></div>
   <div id="ordinal"></div>
+  <div id="visitor"><b></b><span>다치면 돌려놓을 수 없어요.</span></div>
   <div id="partLabel"></div>
   <div id="toast"></div>
   <div id="intro" class="hide" hidden><button id="startBtn" type="button" hidden></button></div>
@@ -1663,6 +1671,7 @@ Specimen.prototype.spawnFlakes=function(point,n=7,power=.5){
 };
 Specimen.prototype.detachPart=function(part,worldPoint=null,force=.6,reason='pull'){
   if(!part||!part.node.parent)return false;if(part.parentId===null&&part.node.parent===looseGroup)return false;
+  if(this===specimen&&!beginInjury())return false;
   const wasLoose=part.state.detached;   // 이미 떨어져 나온 조각을 또 뜯는 것 — 몸은 못 느낀다
   removePinsForSubtree(part,{silent:true,stimulate:false,ooze:false});
   if(part.id==='thorax_mid'&&this.partFunction(part)>.035){part.state.integrity=Math.max(.02,part.state.integrity-force*.11);part.state.crack=clamp(part.state.crack+force*.18);this.stimulate(.18+force*.1,part);return false}
@@ -2005,7 +2014,9 @@ function updateContactAction(dt){
 }
 
 function placePinImmediate(hit){
-  const p=hit?.part;if(!p||!objectInScene(p.node))return;const wp=hit.hit.point.clone();p.node.updateWorldMatrix(true,false);const localPoint=p.node.worldToLocal(wp.clone()),headY=Math.max(wp.y+.25,boardTopY+.43),len=headY-boardTopY,group=new THREE.Group();group.position.set(wp.x,0,wp.z);pinGroup.add(group);
+  const p=hit?.part;if(!p||!objectInScene(p.node)||!beginInjury())return;
+  specimen.wasPinned=true;
+  const wp=hit.hit.point.clone();p.node.updateWorldMatrix(true,false);const localPoint=p.node.worldToLocal(wp.clone()),headY=Math.max(wp.y+.25,boardTopY+.43),len=headY-boardTopY,group=new THREE.Group();group.position.set(wp.x,0,wp.z);pinGroup.add(group);
   const shaftGeo=sharedGeometry('pin-shaft',()=>new THREE.CylinderGeometry(.015,.012,1,9));const shaft=new THREE.Mesh(shaftGeo,mat.steel);shaft.scale.y=len;shaft.position.y=boardTopY+len/2;shaft.castShadow=false;group.add(shaft);
   const headGeo=sharedGeometry('pin-head',()=>new THREE.SphereGeometry(.07,IS_SMALL?10:14,IS_SMALL?7:10));const head=new THREE.Mesh(headGeo,mat.red);head.scale.y=.55;head.position.y=headY+.01;head.castShadow=false;group.add(head);
   const rec={group,head,shaft,part:p,localPoint,target:wp.clone(),point:wp.clone()};head.userData.pinRec=rec;shaft.userData.pinRec=rec;
@@ -2089,7 +2100,13 @@ function showPartLabel(p){if(!p){hidePartLabel();return}labelPart=p;const text=p
 function hidePartLabel(){labelPart=null;lastLabelText='';UI.partLabel.classList.remove('show')}
 function resultSnapshot(){
   specimen.computeSystems();const detached=[],damaged=[];for(const p of specimen.parts.values()){if(p.state.detached)detached.push(p.id);if(p.damageAmount()>.08)damaged.push({id:p.id,integrity:+p.state.integrity.toFixed(3),cut:+p.state.cutDepth.toFixed(3),crack:+p.state.crack.toFixed(3),puncture:+p.state.puncture.toFixed(3),burn:+p.state.burn.toFixed(3),detached:p.state.detached})}
-  return {alive:specimen.life!=='still',lifeState:specimen.life,central:+specimen.central.toFixed(3),respiration:+specimen.respiration.toFixed(3),locomotion:+specimen.locomotion.toFixed(3),detachedPartIds:detached,damageSummary:damaged,fragmentCount:specimen.fragments,fragmentMass:specimen.fragments,totalCuts:specimen.totalCuts,pinCount:specimen.pins.length,reaction:+specimen.reaction.toFixed(3),fluidStainCount:fluidField.count(),fluidVolume:+specimen.fluidVolume.toFixed(4)};
+  // damageSummary is for display (> .08). Even a smaller crack or a removed pin counts.
+  // Old stains on the table and temporary strain from handling do not belong to this test.
+  const intact=specimen.life==='alive'&&!specimen.wasPinned&&!specimen.injured&&
+    !specimen.pins.length&&!specimen.fragments&&!specimen.totalCuts&&!specimen.totalDamage&&
+    !specimen.fluidVolume&&!specimen.wounds.length&&!detached.length&&specimen.parts.size>0&&
+    [...specimen.parts.values()].every(p=>p.state.integrity===1&&p.damageAmount()===0&&!p.state.severed&&!p.state.pinned);
+  return {intact,visitorId:visitor?.id??null,alive:specimen.life!=='still',lifeState:specimen.life,central:+specimen.central.toFixed(3),respiration:+specimen.respiration.toFixed(3),locomotion:+specimen.locomotion.toFixed(3),detachedPartIds:detached,damageSummary:damaged,fragmentCount:specimen.fragments,fragmentMass:specimen.fragments,totalCuts:specimen.totalCuts,pinCount:specimen.pins.length,reaction:+specimen.reaction.toFixed(3),fluidStainCount:fluidField.count(),fluidVolume:+specimen.fluidVolume.toFixed(4)};
 }
 function updateStats(force=false){
   const key=`${specimen.life}|${Math.round(specimen.locomotion*100)}|${specimen.pins.length}|${specimen.fragments}|${Math.round(specimen.reaction*100)}|${fluidField.count()}`;if(!force&&key===lastStatsKey)return;lastStatsKey=key;
@@ -2124,7 +2141,7 @@ function bakeObjects(roots){
   merged.computeBoundingBox();const center=merged.boundingBox.getCenter(v3());merged.translate(-center.x,-center.y,-center.z);merged.computeBoundingBox();merged.computeBoundingSphere();
   const mesh=new THREE.Mesh(merged,mat.remains);mesh.position.copy(center);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.remains=true;scene.add(mesh);return mesh;
 }
-function specimenUsed(sp){return sp.fragments>0||sp.pins.length>0||sp.totalDamage>.02||sp.trauma>.08}
+function specimenUsed(sp){return sp.injured||sp.fragments>0||sp.pins.length>0||sp.totalDamage>.02||sp.trauma>.08}
 function discardSpecimen(sp,keep){
   cancelAction();clearPartOutline();hidePartLabel();
   let body=null,debris=null;
@@ -2154,15 +2171,48 @@ function updateRemains(dt){
 }
 // N번째 해부: 실험대에 새 바퀴벌레가 올라올 때마다(게임에서 집어 왔을 때·새 바퀴벌레·싹 치우기) 하나씩 센다
 function setOrdinal(n){const el=$('#ordinal');if(!el)return;el.textContent=n>0?tr("{0}번째 해부", n):'';el.classList.toggle('show',n>0)}
-function resetSpecimen({silent=false,wipe=false}={}){
-  const old=specimen;discardSpecimen(old,!wipe&&specimenUsed(old));
+let visitNumber=0, visitor=null;
+function beginInjury(){
+  if(!visitor) return true;
+  if(!visitor.beforeInjury?.()){
+    toast(tr('저장 상태를 확인할 수 없어 작업을 멈췄어요.')); return false;
+  }
+  specimen.injured=true;
+  visitor=null; rootEl.classList.remove('visiting');
+  setOrdinal(Tally.add('dissect'));
+  toast(tr('다쳐서 돌려놓을 수 없어요.'));
+  return true;
+}
+function finishVisit(number){
+  if(number!==visitNumber) return false;
+  cancelAction(); pointers.clear(); pointer.multi=false;
+  if(visitor){
+    const result=resultSnapshot();
+    if(result.visitorId!==visitor.id)return false;
+    if(!result.intact&&!beginInjury())return false;
+    if(visitor){
+      specimen.returned=true;
+      visitor=null; rootEl.classList.remove('visiting');
+    }
+  }
+  return true;
+}
+function resetSpecimen({silent=false,wipe=false,incoming=null}={}){
+  const old=specimen, prior=visitor;
+  if(prior&&!finishVisit(visitNumber))return old;
+  if(prior&&old.returned)prior.onReplacement?.();
+  discardSpecimen(old,!wipe&&!old.returned&&specimenUsed(old));
+  visitor=incoming; rootEl.classList.toggle('visiting',!!visitor);
+  $('#visitor b').textContent=visitor?.name||'';
+  wipeArmT=0; $('#wipeBtn').textContent=tr('싹 치우기');
   if(wipe){
     // 싹 치우기: 쌓인 시체·조각·진물 자국까지 전부 닦아 낸다
     for(const r of remains){disposeObject3D(r.body);disposeObject3D(r.debris)}remains.length=0;remainSlot=0;
     fluidField.reset();clearDynamicGroup(fxGroup);SFX.wipe();
   }
-  setOrdinal(Tally.add('dissect'));partSerial=0;specimen=new Specimen();prepBases(specimen);specimen.computeSystems();settleBaseHeight(specimen);lastStatsKey='';updateStats(true);setTool(firstEnabledTool());cameraHome();syncFlipLabel();
-  if(!silent)toast(wipe?tr('판을 싹 닦고 새 바퀴벌레를 올렸다'):tr('새 바퀴벌레로 교체했다'));return specimen;
+  setOrdinal(visitor?0:Tally.add('dissect'));partSerial=0;specimen=new Specimen();prepBases(specimen);specimen.computeSystems();settleBaseHeight(specimen);lastStatsKey='';updateStats(true);setTool(firstEnabledTool());cameraHome();syncFlipLabel();
+  if(!silent&&old.returned)toast(tr('{0} · 테라리움에 돌려놓았어요.',prior.name));
+  else if(!silent)toast(wipe?tr('판을 싹 닦고 새 바퀴벌레를 올렸다'):tr('새 바퀴벌레로 교체했다'));return specimen;
 }
 // 세로 화면(폰)에서는 더듬이 끝까지 다 들어오도록 화각을 조금 넓히고 카메라를 뒤로 뺀다. 가로 화면은 원래 그대로.
 function cameraHome(){const a=camera.aspect||1;camera.fov=a<1?46:38;camera.updateProjectionMatrix();const d=clamp(2.9/(Math.tan(camera.fov*Math.PI/360)*a),9.73,17.5);controls.target.set(0,.35,-.1);camera.position.set(0,.35+.673*d,-.1+.74*d);controls.update()}
@@ -2190,7 +2240,7 @@ function syncFlipLabel(){$('#flipBtn').textContent=specimen.flip.on?tr('바로 �
 function flipSpecimen(){SFX.ensure();if(specimen.toggleFlip())syncFlipLabel();return api}
 function onFlip(e){e.stopPropagation();e.preventDefault();flipSpecimen()}
 function onStart(e){e.stopPropagation();e.preventDefault();SFX.ensure();started=true;appPaused=false;UI.intro.classList.add('hide');showHint(TOOL_HINT[tool],5)}
-function onKeyDown(e){if(e.code==='KeyF'){e.preventDefault();flipSpecimen();return}const map={Digit1:'tweezer',Digit2:'pin',Digit0:'camera'};if(map[e.code]&&toolEnabled(map[e.code])){e.preventDefault();setTool(map[e.code])}if(e.code==='Escape'){e.preventDefault();if(EMBEDDED)parent.postMessage({type:'specimen-lab-close',result:resultSnapshot()},location.origin);else cameraHome()}}
+function onKeyDown(e){if(appPaused)return;if(e.code==='KeyF'){e.preventDefault();flipSpecimen();return}const map={Digit1:'tweezer',Digit2:'pin',Digit0:'camera'};if(map[e.code]&&toolEnabled(map[e.code])){e.preventDefault();setTool(map[e.code])}if(e.code==='Escape'){e.preventDefault();if(EMBEDDED)parent.postMessage({type:'specimen-lab-close',visit:visitNumber,result:resultSnapshot()},location.origin);else cameraHome()}}
 function onBlur(){cancelAction()}
 function onVisibility(){pageHidden=document.hidden;last=now();if(pageHidden)cancelAction()}
 $('#unpinBtn').addEventListener('pointerdown',onUnpin);$('#centerBtn').addEventListener('pointerdown',onCenter);$('#resetBtn').addEventListener('pointerdown',onReset);$('#wipeBtn').addEventListener('pointerdown',onWipe);$('#flipBtn').addEventListener('pointerdown',onFlip);$('#startBtn').addEventListener('pointerdown',onStart);window.addEventListener('keydown',onKeyDown);window.addEventListener('blur',onBlur);document.addEventListener('visibilitychange',onVisibility);
@@ -2220,14 +2270,20 @@ function mount(container,options={}){
   const host=typeof container==='string'?document.querySelector(container):container;if(!host)throw new Error('SpecimenLab.mount: 대상 컨테이너를 찾지 못했습니다.');if(host!==document.body&&getComputedStyle(host).position==='static')host.style.position='relative';host.appendChild(rootEl);rootEl.classList.toggle('embedded',host!==document.body);applyOptions(options);resize();return api;
 }
 function enter(payload={}){
-  const options=payload.options||payload;applyOptions(options);if(payload.reset||appOptions.resetOnEnter)resetSpecimen({silent:true});
+  const options=payload.options||payload;applyOptions(options);visitNumber=payload.visit||0;
+  if(payload.reset||appOptions.resetOnEnter){
+    const incoming=payload.specimen?.id&&payload.beforeInjury?
+      {id:payload.specimen.id,name:payload.specimen.name,beforeInjury:payload.beforeInjury,onReplacement:payload.onReplacement}:null;
+    resetSpecimen({silent:true,incoming});
+    if(incoming){setTool('camera');showHint('');}
+  }
   // 테라리움에서 데려온 바퀴: 꾸밈을 그대로 입혀 올린다 (그 밖에는 여느 바퀴와 똑같다)
   if(payload.specimen?.deco){try{dressSpecimen(specimen,payload.specimen.deco)}catch(err){console.warn(err)}}
   started=true;appPaused=false;UI.intro.classList.add('hide');wake();return api;
 }
 function pause(){appPaused=true;cancelAction();return api}
 function resume(){appPaused=false;started=true;last=now();return api}
-function sleep(){appPaused=true;cancelAction();if(rafId){cancelAnimationFrame(rafId);rafId=0}return api}
+function sleep(){appPaused=true;cancelAction();pointers.clear();pointer.multi=false;if(rafId){cancelAnimationFrame(rafId);rafId=0}return api}
 function wake(){if(disposed)return api;appPaused=false;started=true;last=now();resize();if(!rafId)rafId=requestAnimationFrame(frame);return api}
 function exit(){const result=resultSnapshot();started=false;appPaused=true;cancelAction();if(typeof appOptions.onExit==='function'){try{appOptions.onExit(result)}catch(err){console.error('SpecimenLab onExit 오류',err)}}return result}
 function disposeApp(){
@@ -2238,7 +2294,7 @@ function disposeApp(){
 }
 const api={
   mount,enter,pause,resume,sleep,wake,exit,dispose:disposeApp,flip:flipSpecimen,reset:resetSpecimen,setTool,configure:applyOptions,setQuality,
-  result:resultSnapshot,
+  result:resultSnapshot,finishVisit,
   debug:{
     select(id){const part=specimen.parts.get(id);return part?{part,hit:{point:part.worldPos(v3()),object:part.meshes[0],face:null}}:null},
     pin(id){const q=this.select(id);if(q)placePinImmediate(q);return resultSnapshot()},

@@ -83,7 +83,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     if(e.key===TANK_KEY){ info=readStore(); updateSlot(); }
   });
   window.addEventListener('message',e=>{
-    if(e.source!==frame.contentWindow) return;
+    if(e.source!==frame.contentWindow||e.origin!==location.origin) return;
     const d=e.data||{};
     if(d.type==='bamung-ready'){ tankState='ready'; layer.classList.remove('loading'); if(typeof d.total==='number') setInfo(d);
       if(tankOpen){ if(pendingEnter) enterTank(); }
@@ -95,17 +95,49 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     if(d.type==='bamung-lab-warm'){ let ready=false; try{ ready=!!onLabWarm?.(); }catch(err){ console.warn(err); } tell({type:'bamung-lab',ready}); }
     if(d.type==='bamung-lab-giveup'){ try{ onLabGiveUp?.(); }catch(err){ console.warn(err); } }
     // 테라리움 족집게로 집어 올린 바퀴: 테라리움을 닫고 그 바퀴(꾸밈 그대로)를 실험실에 올린다
-    if(d.type==='bamung-to-lab'){ info=readStore(); updateSlot(); if(onLab){ closeTank(true); onLab(d.pet||{}); } }
+    if(d.type==='bamung-to-lab'&&tankOpen&&onLab&&!visit&&d.token&&d.id) startVisit(d);
   });
+  // One active lab per resident across tabs. A stale message cannot claim a second visit.
+  let visit=null,returning=null,ignoreBackUntil=0;
+  function finishVisit(){
+    const old=visit; visit=null;
+    old?.release();
+  }
+  function startVisit({id,token}){
+    const L=tankApi();
+    const begin=lock=>{
+      if(!tankOpen||isBlocked()||visit||L!==tankApi()) return;
+      const resident=L?.takeLabTicket?.(token);
+      if(!resident||resident.id!==id||!lock){ L?.labBusy?.(); return; }
+      let release;
+      const held=new Promise(done=>{ release=done; });
+      visit={resident,release};
+      closeTank(true);
+      if(!onLab(resident)){ finishVisit(); openTank(); }
+      return held;
+    };
+    if(navigator.locks?.request){
+      navigator.locks.request(TANK_KEY+'/lab/'+id,{ifAvailable:true},begin)
+        .catch(err=>{console.warn(err); L?.labBusy?.();});
+    }else begin(true); // The loss writer still checks identity against the current journal.
+  }
+  function commitLoss(resident){
+    if(!visit||visit.resident!==resident||visit.lost) return false;
+    try{
+      if(!tankApi()?.commitLabLoss?.(resident)) return false;
+      visit.lost=true;
+      return true;
+    }catch(err){ console.warn(err); return false; }
+  }
   function setInfo(d){ info={total:d.total|0,nextNo:Math.max(1,d.nextNo|0)}; updateSlot(); }
   function tell(msg){ try{ frame.contentWindow?.postMessage(msg,location.origin); }catch(err){} }
 
   const tankApi=()=>{ try{ return frame.contentWindow?.Bamung||null; }catch(err){ return null; } };
-  function preloadTank(){ if(tankState!=='none') return; tankState='loading'; openFrame(frame,'bamung.html?embed=1&v=tank2',()=>tankState==='ready',()=>{ tankState='none'; if(tankOpen) preloadTank(); }); }
+  function preloadTank(){ if(tankState!=='none') return; tankState='loading'; openFrame(frame,'bamung.html?embed=1&v=return1',()=>tankState==='ready',()=>{ tankState='none'; if(tankOpen) preloadTank(); }); }
   function enterTank(){
     const L=tankApi(); if(!L||!tankOpen||!pendingEnter) return;
     const a=pendingArrive; pendingArrive=null; pendingEnter=false;
-    try{ L.enter({arrive:a,onPresented:waitForTankPaint}); }catch(err){ console.error(err); return; }
+    try{ const back=returning; returning=null; L.enter({arrive:a,returning:back,onPresented:back?null:waitForTankPaint}); }catch(err){ console.error(err); return; }
     info=readStore(); updateSlot();
   }
   function waitForTankPaint(){
@@ -136,7 +168,7 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
     if(tankState==='ready') enterTank(); else layer.classList.add('loading');
   }
   function closeTank(force=false){
-    if(!tankOpen||(!force&&(closeBusy||isBlocked()))) return;
+    if(!tankOpen||(!force&&(closeBusy||isBlocked()||performance.now()<ignoreBackUntil))) return;
     cancelAnimationFrame(signFrame);
     closeBusy=true; pendingEnter=false; pendingArrive=null;
     try{ tankApi()?.sleep?.(); }catch(err){}
@@ -365,13 +397,15 @@ export function createPetMode({gameFrame,onEnter=null,isBlocked=()=>false,onLab=
   }
   /** 게임을 새로 시작할 때 (gameFrame이 다시 로드될 때) */
   function reset(){
+    finishVisit(); returning=null;
     cancelAnimationFrame(signFrame);
     cap=null; cupMesh=null; wrapped=null; hintShown=false; tankBtn=null;
     if(naming){ naming=null; nameEl.classList.remove('show'); nameEl.setAttribute('aria-hidden','true'); }
     if(tankOpen){ try{ tankApi()?.sleep?.(); }catch(err){} layer.classList.remove('open','loading'); layer.setAttribute('aria-hidden','true'); gameFrame.classList.remove('covered'); tankOpen=false; closeBusy=false; }
     pendingEnter=false; pendingArrive=null; namePaused=false; press=null;
   }
-  return {install,reset,select,open:()=>openTank(null),
+  return {install,reset,select,open:()=>openTank(null),commitLoss,finishVisit,
+    fromLab(resident){ ignoreBackUntil=performance.now()+360; finishVisit(); returning=resident; openTank(null); },
     /** 실험실이 다 떴다 (게임 창이 알려 준다) → 테라리움 족집게가 들고 있던 바퀴를 넘길 수 있다 */
     labReady:()=>tell({type:'bamung-lab',ready:true}),
     isTankOpen:()=>tankOpen,

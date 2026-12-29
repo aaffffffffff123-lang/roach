@@ -48,6 +48,7 @@ iframe{display:block;width:100%;height:100%;border:0;background:#efe8dc}
 #labLayer.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease-out}
 #labFrame{position:absolute;inset:0}
 #labBack{position:absolute;z-index:3;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));min-width:44px;height:44px;padding:0 15px;border:0;border-radius:999px;background:rgba(248,240,220,.94);color:#302017;font:900 13px/1 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;box-shadow:0 2px 0 rgba(114,76,43,.7),0 7px 20px rgba(0,0,0,.3);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#labBack.returning{background:#244f40;color:#fff9e7;box-shadow:0 2px 0 #122c20,0 5px 16px #30201735}
 #labBack:active{transform:translateY(2px)}
 #boot{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#efe8dc;transition:opacity .25s;pointer-events:none}
 #boot.done{opacity:0}
@@ -258,7 +259,7 @@ translatePage();
 // 족집게 모델은 반드시 게임 창의 three.js로 만들어야 한다.
 // 이 창에서 따로 불러온 three.js로 만든 도형은 게임 렌더러가 읽지 못해 매 프레임 렌더 에러가 나고 화면이 멈춘다.
 let THREE=null;
-import {createSlimeMode} from './slime-mode.js'; import {createPetMode} from './pet-mode.js?v=tank2'; import {createCutscene} from './cutscene.js';
+import {createSlimeMode} from './slime-mode.js'; import {createPetMode} from './pet-mode.js?v=return1'; import {createCutscene} from './cutscene.js';
 import {installTallyHud} from './tally.js';
 import {createCareMode} from './care-mode.js';
 import {openFrame} from './frame-retry.js';
@@ -286,8 +287,14 @@ let tweezerRig=null;
 let lastPointer=null;
 let closeBusy=false;
 let cap=null;               // 집어 드는 중인 바퀴
-let labFromTank=null;       // 테라리움 족집게로 집어 온 바퀴 {name,size,deco} — 실험실을 닫으면 테라리움으로 돌아간다
-let labPendingTank=false;
+let labFromTank=null, returnResident=null, alreadyHome=null, labVisit=0;
+function updateLabBack(){
+  const label=returnResident?tr('테라리움에 돌려놓기'):tr('돌아가기');
+  labBack.textContent=label;
+  labBack.setAttribute('aria-label',returnResident?label+' · '+returnResident.name:labFromTank?tr('테라리움 보기'):tr('게임으로 돌아가기'));
+  labBack.classList.toggle('returning',!!returnResident);
+}
+
 
 const slime=createSlimeMode({
   gameFrame,
@@ -1014,7 +1021,7 @@ function installTweezerMode(){
 function preloadLab(){
   if(labState!=='none')return;
   labState='loading';
-  openFrame(labFrame,'specimen-lab.html?embed=1',()=>labState==='ready',()=>{labState='none';});
+  openFrame(labFrame,'specimen-lab.html?embed=1&v=return1',()=>labState==='ready',()=>{labState='none';});
 }
 
 function labApi(){
@@ -1023,9 +1030,20 @@ function labApi(){
 
 function enterLab(){
   const L=labApi();
-  if(!L)return;
+  if(!L?.enter||(labFromTank&&!L.finishVisit))return false;
+  const visit=++labVisit, resident=returnResident;
+  updateLabBack();
   try{
-    L.enter?.({
+    L.enter({
+      visit,
+      beforeInjury:resident?()=>{
+        if(visit!==labVisit||!labOpen||resident!==returnResident||!pet.commitLoss(resident)) return false;
+        returnResident=null; updateLabBack(); pet.finishVisit(); return true;
+      }:null,
+      onReplacement:resident?()=>{
+        if(visit!==labVisit||resident!==returnResident) return;
+        alreadyHome=resident; returnResident=null; pet.finishVisit(); updateLabBack();
+      }:null,
       reset:true,
       showIntro:false,
       showHUD:true,
@@ -1033,18 +1051,18 @@ function enterLab(){
       showActions:true,
       enabledTools:['tweezer','pin','camera'],
       quality:'auto',
-      specimen:labFromTank?{deco:labFromTank.deco||{},size:labFromTank.size||1}:null
+      specimen:resident?{id:resident.id,name:resident.name,deco:structuredClone(resident.deco||{}),size:resident.size||1}:null
     });
-  }catch(err){console.error(err);}
+    return true;
+  }catch(err){console.error(err);return false;}
 }
 
 // 테라리움 족집게로 집어 온 바퀴: 테라리움은 닫혔고, 그 바퀴를 꾸밈 그대로 실험실에 올린다
 function openLabFromTank(info){
-  if(!G||labOpen)return;
-  labFromTank=info||{};
-  preloadLab();
-  if(labState==='ready'){labPendingTank=false;openLab({fromTank:true});}
-  else labPendingTank=true;
+  if(!G||labOpen||!info?.id||labState!=='ready'||!labApi()?.finishVisit)return false;
+  labFromTank=returnResident=info;
+  openLab({fromTank:true});
+  return true;
 }
 
 function openLab(meta={}){
@@ -1060,19 +1078,24 @@ function openLab(meta={}){
   labLayer.classList.add('open');
   labLayer.setAttribute('aria-hidden','false');
   gameFrame.classList.add('covered');
-  enterLab();
-  setTimeout(()=>{if(labOpen)showLetter('lab');},450);
+  if(!enterLab()){ closeLab(true); return; }
+  const visit=labVisit;
+  if(!labFromTank)setTimeout(()=>{if(labOpen&&visit===labVisit)showLetter('lab');},450);
 }
 
-function closeLab(){
+function closeLab(failed=false){
   if(!labOpen||closeBusy||mailOpen)return;
   closeBusy=true;
-  try{labApi()?.sleep?.();}catch(err){console.warn(err);}
+  const L=labApi();
+  if(!failed&&labFromTank&&L?.finishVisit&&!L.finishVisit(labVisit)){closeBusy=false;return;}
+  labVisit++;
+  try{L?.sleep?.();}catch(err){console.warn(err);}
   labLayer.classList.remove('open');
   labLayer.setAttribute('aria-hidden','true');
   gameFrame.classList.remove('covered');
   labOpen=false;
-  const backToTank=!!labFromTank;labFromTank=null;labPendingTank=false;
+  const backToTank=!!labFromTank, back=returnResident||alreadyHome;
+  labFromTank=returnResident=alreadyHome=null; updateLabBack();
   if(G){
     G.sleep=false;
     G.paused=pausedBeforeLab;
@@ -1080,29 +1103,29 @@ function closeLab(){
     if(!backToTank)G.ui.hint?.(tr('족집게로 다른 바퀴벌레도 집을 수 있습니다.'),1.6,.1,true);
   }
   setTimeout(()=>{closeBusy=false;},160);
-  if(backToTank)setTimeout(()=>{try{pet.open?.();}catch(err){console.warn(err);}},40);   // 테라리움에서 왔으면 테라리움으로 돌아간다
+  if(backToTank)pet.fromLab(back);
 }
 
-labBack.addEventListener('pointerdown',e=>{
+labBack.addEventListener('click',e=>{
   e.preventDefault();
   e.stopPropagation();
   closeLab();
 });
 
 window.addEventListener('message',e=>{
-  if(e.source!==labFrame.contentWindow)return;
+  if(e.source!==labFrame.contentWindow||e.origin!==location.origin)return;
   if(e.data?.type==='specimen-lab-ready'){
     labState='ready';
     pet.labReady?.();                 // 테라리움 족집게가 바퀴를 든 채 기다리고 있으면 넘겨받는다
-    if(labPendingTank&&labFromTank){labPendingTank=false;openLab({fromTank:true});}
-    else if(labPendingOpen&&cap&&!slime.isOpen()&&!pet.isOpen()&&!mailOpen){   // 다른 창(바뿌볼 카드·테라리움·편지)이 떠 있으면 그게 닫히고 게임이 다시 돌 때 연다
+    if(labOpen){closeLab(true);return;} // iframe reloaded: never bind a fresh specimen to an old visit
+    if(labPendingOpen&&cap&&!slime.isOpen()&&!pet.isOpen()&&!mailOpen){   // 다른 창(바뿌볼 카드·테라리움·편지)이 떠 있으면 그게 닫히고 게임이 다시 돌 때 연다
       labPendingOpen=false;
       finishCapture();
     }else if(!labOpen){
       labApi()?.sleep?.();
     }
   }
-  if(e.data?.type==='specimen-lab-close')closeLab();
+  if(e.data?.type==='specimen-lab-close'&&e.data.visit===labVisit)closeLab();
 });
 
 window.addEventListener('keydown',e=>{

@@ -1,4 +1,9 @@
 export default {
+  "테라리움에 돌려놓기": "Put back in terrarium",
+  "다치면 돌려놓을 수 없어요.": "Once injured, it can’t go back.",
+  "다쳐서 돌려놓을 수 없어요.": "It’s injured and can’t go back.",
+  "저장 상태를 확인할 수 없어 작업을 멈췄어요.": "Action stopped. Couldn't verify the save.",
+  "{0} · 테라리움에 돌려놓았어요.": "{0} is back in the terrarium.",
   "언어": "Language",
   "브라우저 언어": "Browser language",
   "바퀴벌레": "Cockroach",

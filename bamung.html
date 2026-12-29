@@ -996,7 +996,8 @@ function save(){
       // The writer receives no storage event for its own compaction (e.g. the last sticker slot).
       if(awake && !document.hidden && delta.pets?.some(op=>op.deco)) refreshResidents();
     }).catch(err=>console.warn(tr('테라리움 저장 대기'),err));
-  }catch(err){ console.warn(tr('테라리움 저장 실패'),err); }
+  }catch(err){ console.warn(tr('테라리움 저장 실패'),err); return false; }
+  return true;
 }
 function saveSoon(s=0.7){ saveIn=saveIn?Math.min(saveIn,s):s; }
 function syncStore(){
@@ -1831,24 +1832,46 @@ function updateTweezer(dt){
   if(!g.asked){ g.asked=true; warmLab(); }
   if(t>TW_LIFT+TW_WAIT){ cancelGrab(); toast(tr('지금은 집어 갈 수 없어요. 잠시 뒤 다시 해 보세요.'),2.6); try{ parent.postMessage({type:'bamung-lab-giveup'},location.origin); }catch(e){} }
 }
-/** 다 들어 올렸다: 테라리움에서 빼고(무덤 없음), 꾸밈 그대로 게임 창에 넘긴다. 게임 창이 테라리움을 닫고 실험실을 연다 */
+// 관찰 중에도 원본 한 마리와 그 자리를 유지한다. 창이 닫히거나 통신이 끊겨도
+// 복구용 사본을 추가할 필요가 없다. 한 번만 쓸 수 있는 방문 번호만 부모에게 보낸다.
+let labTicket=null;
 function finishGrab(){
-  const g=grab; if(!g) return; grab=null;
-  const p=g.p, r=p.rec;
-  tw.visible=false; tw.userData.setGrip(0);
-  if(world.pets.includes(p)){
-    world.noteMissing(p);   // 그때 함께 있던 놈들이 하루 동안 찾는다
-    removeFallenOf(p.id);
-    store.pets=store.pets.filter(x=>x!==r);
-    world.pets.splice(world.pets.indexOf(p),1);
-    p.buried=true; freeLimbs(p); petRoot.remove(p.m.g); updateShadowBudget();
-    if(card.pet===p) closeSheets();
-    world.relapse(p);
+  const p=grab?.p; if(!p) return;
+  cancelGrab(); setMode('watch');
+  if(!world.pets.includes(p)||p.dead||!save()){
+    toast(tr('지금은 집어 갈 수 없어요. 잠시 뒤 다시 해 보세요.'),2.6); return;
   }
-  setMode('watch');
-  save(); postCount(); refreshHud();
-  const info={id:r.id,no:r.no,name:p.name,size:r.size||1,deco:JSON.parse(JSON.stringify(r.deco||{}))};
-  try{ parent.postMessage({type:'bamung-to-lab',pet:info},location.origin); }catch(e){}
+  labTicket={token:crypto.randomUUID(),id:p.id,born:p.rec.born,no:p.rec.no};
+  parent.postMessage({type:'bamung-to-lab',token:labTicket.token,id:p.id},location.origin);
+}
+function takeLabTicket(token){
+  if(!awake||!labTicket||labTicket.token!==token) return null;
+  const ticket=labTicket; labTicket=null;
+  const r=readScene()?.pets?.find(q=>q.id===ticket.id);
+  if(!r||r.dead||r.born!==ticket.born||r.no!==ticket.no||Date.now()>=r.born+(r.life||30)*DAY) return null;
+  return structuredClone(r);
+}
+// 첫 상처가 생기기 직전에만 실행한다. 저장 실패 시 실제 장면까지 바꾸지 않도록
+// 최신 저장본에서 이탈·친구 반응·바닥 장식을 한 건의 변경 기록으로 만든다.
+function commitLabLoss(resident){
+  if(awake||!resident) return false;
+  const before=readScene();
+  const r=before?.pets?.find(q=>q.id===resident.id);
+  if(!r||r.dead||r.born!==resident.born||r.no!==resident.no||Date.now()>=r.born+(r.life||30)*DAY) return false;
+  const after=structuredClone(before), snapshot=new World();
+  snapshot.pets=after.pets.map(rec=>({id:rec.id,name:rec.name,dead:rec.dead,rec}));
+  snapshot.missing=after.missing||[];
+  const gone=snapshot.pets.find(q=>q.id===r.id);
+  snapshot.noteMissing(gone); snapshot.relapse(gone);
+  after.missing=snapshot.missing;
+  after.pets=after.pets.filter(q=>q.id!==r.id);
+  after.fallen=(after.fallen||[]).filter(q=>q.petId!==r.id);
+  // persistChanges는 동기적으로 원장 또는 재생 가능한 기록을 쓴 뒤 병합을 예약한다.
+  const pending=persistChanges(sceneChanges(before,after));
+  Promise.resolve(pending).catch(err=>console.warn(tr('테라리움 저장 대기'),err));
+  previous.missing=structuredClone(after.missing);
+  world.missing=store.missing=after.missing;
+  return true;
 }
 /** 그만둔다: 이미 집혀 있던 놈은 그 자리에서 떨어져 도망간다 */
 function cancelGrab(){
@@ -2784,7 +2807,7 @@ function wake(){
   return api;
 }
 function sleep(){
-  onEntryDrawn=null;
+  labTicket=null; onEntryDrawn=null;
   if(deco.pet) finishDeco();
   if(edit.inst) finishEdit(true);
   cancelGrab();
@@ -2805,12 +2828,20 @@ function resume(){ if(!paused) return api; paused=false; if(awake){ last=0; SFX.
 /** o.arrive={name}: 새로 데려온 놈을 넣는다 */
 function enter(o={}){
   wake(); let added=null;
+  if(o.returning){
+    const p=world.pets.find(q=>q.id===o.returning.id&&q.rec.born===o.returning.born&&q.rec.no===o.returning.no);
+    if(p&&!p.dead&&p.age01<1){
+      p.setAct({type:'drop',y0:.95,calm:true}); p.tPos.set(p.x,.95,p.z);
+      p.snap=true; p.labelT=4; p.hatGrace=Math.max(p.hatGrace||0,10);
+    }
+  }
   if(o.arrive){ const p=arrive(o.arrive); if(p){ added={id:p.id,no:p.rec.no,name:p.name}; stopFollow(); } }
   onEntryDrawn=(!o.arrive||added) ? o.onPresented : null;
   return added;
 }
 function reset(){ if(deco.pet) finishDeco(); if(edit.inst) finishEdit(true); cancelGrab(); if(mode==='pick'||mode==='tweezer') setMode('watch'); closeSheets(); stopFollow(); goHome(true); return api; }
-const api={enter,sleep,wake,reset,pause,resume,count:countInfo,
+const api={enter,sleep,wake,reset,pause,resume,count:countInfo,takeLabTicket,commitLabLoss,
+  labBusy:()=>toast(tr('지금은 집어 갈 수 없어요. 잠시 뒤 다시 해 보세요.'),2.6),
   _debug:{world,cam,VIEW,resize,scene,get store(){return store;},get decoLine(){return decoLine;},
     tweezer:{start:startTweezer,tap:tweezerTap,grab:startGrab,cancel:cancelGrab,get state(){ return grab?{name:grab.p.name,t:grab.t,gripped:grab.gripped,lifted:grab.lifted}:null; },get rig(){ return tw?{visible:tw.visible,x:tw.position.x,y:tw.position.y,z:tw.position.z}:null; },obj:()=>tw,hover:(x,y)=>{ twMouse={x,y}; hoverTweezer(x,y); },set tilt(v){ twTilt=v; },get labReady(){ return labReady; },set labReady(v){ labReady=!!v; }},step(sec=1,dt=1/30){ const n=Math.max(1,Math.round(sec/dt)); for(let i=0;i<n;i++){ step(dt); updateCamera(dt); } draw(dt); return n; },tick(sec=1,dt=1/30){ const n=Math.max(1,Math.round(sec/dt)); for(let i=0;i<n;i++){ step(dt); updateCamera(dt); } return n; },draw:()=>draw(1/60),arrive,startDeco,finishDeco,openCard,openProps,takePhoto,startEdit,finishEdit,
     addProp(k){ const inst=makeProp(k); if(!inst) return null; const s=findSpot(inst); if(!s) return null; inst.x=s.x; inst.z=s.z; inst.rot=s.r; addProp(inst); saveSoon(); return inst; },
